@@ -17,6 +17,7 @@ from .methods.baseline import BaselineRehandle
 from .methods.coop import CoopRehandle
 from .methods.coop_swap import CoopSwap
 from .methods.window_rule import WindowRule, WindowRuleV2
+from .methods.rule_ls import RuleLocalSearch, RuleLocalSearchSwap
 from .methods.rolling import rolling_methods
 
 
@@ -27,6 +28,8 @@ def build_registry(notebook_dir: str) -> dict[str, Method]:
         CoopSwap(notebook_dir),
         WindowRule(),
         WindowRuleV2(),
+        RuleLocalSearch(),
+        RuleLocalSearchSwap(),
     ]
     methods += rolling_methods(methods)
     return {m.key: m for m in methods}

@@ -484,6 +484,61 @@ class RulesTests(unittest.TestCase):
             self.assertEqual(lds,[j.id for j in inst.seq_sc if j.type=="LD"])
             self.assertEqual(rf.metrics["n_swaps_ld"],0)
 
+    def test_swap_locked(self):
+        """보완 ver SWAP_LOCKED (롤링용): 고정한 본 작업은 어떤 작업과도 순서를 바꾸지 않는다.
+        (롤링에서 원래 크레인이 rehandle 을 시작한 본 작업을 고정 → (11′) 검사 실패(ERROR) 방지)"""
+        from app.generator import generate
+        from app.registry import build_registry
+        reg=build_registry(str(Path(__file__).resolve().parents[2]/"model"))
+        common=dict(objective="truck_wait",draw_notebook_figure=False,time_limit=30,threads=2,rh_after_arrival=True)
+        checked=0
+        for seed in (2,5):
+            inst=generate(seed=seed,n_ds=2,n_ld=3,n_gi=2,n_go=3,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80,arrival="burst",burst_size=3)
+            free=self.solve(reg["coop_swap"],inst,swap_window=2,**common)
+            self.assertEqual(free.status,"OPTIMAL")
+            moved=sorted({t for pr in free.metrics["swapped_pairs"] for t in pr})
+            self.assertTrue(moved,seed)
+            lk=moved[0]
+            r=self.solve(reg["coop_swap"],inst,swap_window=2,_swap_locked=(lk,),**common)
+            self.assertEqual(r.status,"OPTIMAL")
+            self.assertNotIn(lk,{t for pr in r.metrics["swapped_pairs"] for t in pr},seed)
+            self.assertGreaterEqual(r.objective,free.objective-1e-6)       # 제약이 늘었으니 같거나 나쁨
+            tasks,_,prec=tasks_of(inst,True,True,3600)
+            seqs={c:[e.task for e in sorted(r.schedule,key=lambda e:e.start) if e.crane==c] for c in ("SC","LC")}
+            starts={e.task:e.start for e in r.schedule}
+            self.assertEqual(verify(inst,tasks,seqs,prec,starts,True,{"fixed":(),"window":2}),[],seed)
+            checked+=1
+        self.assertEqual(checked,2)
+
+    def test_rule_ls(self):
+        """규칙 기반 지역탐색: 노트북 제약(교환 규칙 포함) 통과 · 무지원보다 같거나 좋음 · 협업 MIP 최적과 가까움(≤ 5 %) ·
+        교환판은 원래 순서 K칸 규칙을 지킴 · 지원을 끄면 넘긴 rehandle 0 · 롤링판도 제약 통과."""
+        from app.generator import generate
+        from app.registry import build_registry
+        reg=build_registry(str(Path(__file__).resolve().parents[2]/"model"))
+        common=dict(objective="truck_wait",draw_notebook_figure=False,rh_after_arrival=True)
+        for seed in (1,2,4):
+            inst=generate(seed=seed,n_ds=2,n_ld=3,n_gi=2,n_go=3,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80,arrival="burst",burst_size=3)
+            ls=self.solve(reg["rule_ls"],inst,time_limit=20,**common)
+            self.assertEqual(ls.status,"HEURISTIC",(seed,ls.error))
+            self.assertLessEqual(ls.objective,ls.metrics["no_help_objective"]+1e-6)
+            co=self.solve(reg["coop"],inst,time_limit=60,threads=2,mip_gap=0.0,**common)
+            self.assertLessEqual(ls.objective,co.objective*1.05+1e-6,seed)
+            self.assertEqual(ls.metrics["n_swaps"],0)
+            sw=self.solve(reg["rule_ls_swap"],inst,time_limit=20,swap_window=2,**common)
+            self.assertEqual(sw.status,"HEURISTIC",(seed,sw.error))
+            cs=self.solve(reg["coop_swap"],inst,time_limit=60,threads=2,mip_gap=0.0,swap_window=2,**common)
+            self.assertLessEqual(sw.objective,cs.objective*1.05+1e-6,seed)
+            self.assertGreaterEqual(sw.objective,cs.objective-1e-6)            # MIP 최적보다 좋을 수 없음
+            only=self.solve(reg["rule_ls_swap"],inst,time_limit=10,swap_window=2,allow_assist=False,**common)
+            self.assertEqual(only.status,"HEURISTIC"); self.assertEqual(only.metrics.get("n_assisted",0),0)
+            fx=self.solve(reg["rule_ls_swap"],inst,time_limit=10,swap_window=2,swap_fixed_ld=True,**common)
+            self.assertEqual(fx.metrics["n_swaps_ld"],0)
+        inst=generate(seed=3,n_ds=2,n_ld=3,n_gi=1,n_go=2,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80)
+        for key in ("rolling_rule_ls","rolling_rule_ls_swap"):
+            r=self.solve(reg[key],inst,objective="truck_wait",agv_info_min=60,draw_notebook_figure=False,time_limit=5)
+            self.assertTrue(r.feasible,(key,r.error))
+
     def test_default_options(self):
         """기본값 (2026-11-06): 적하 rehandle 은 AGV 도착 60분 전부터 (체크 없이) · 보완 ver 는 고정 유형 없음."""
         from app.methods.coop import CoopRehandle, ld_lookahead_seconds

@@ -123,6 +123,7 @@ DS·LD·GI·GO 개수, rehandle 발생 확률과 최대 개수, 다른 bay 로 �
 (경우에 따라 더 좋을 수 있어서, 2026-11-06 (2)). 선박 적재 순서를 지켜야 하면 `적하끼리는 순서 고정` 을 켠다.
 K = 0 이면 협업 모델과 같은 값. `반대편 크레인 지원 허용` 을 끄면 **교환만**. 결과 지표: 바꾼 쌍(그중 적하끼리) · 자리를 옮긴 작업 · 최대 이동 칸.
 실험: `run_rolling.py --swap [--swap-window K] [--swap-fixed-ld] [--swap-fixed-ds]` → `full_swap` · `full_swaponly` · `roll_swap`.
+롤링판은 원래 크레인이 rehandle 을 이미 시작한 본 작업을 다음 재계획에서 맨 앞에 두고 교환하지 않는다 (`SWAP_LOCKED`, 2026-11-06 (3) — 이전엔 최종 검사 실패로 ERROR).
 
 ### 실데이터 실험 세트 real2026 (2026-11-06)
 
@@ -173,6 +174,14 @@ class MyModel(NotebookModel):
 휴리스틱 스케줄을 넣어 그린다 (rehandle 을 분리한 결과는 협업 노트북 셀, rehandle 을 본 작업에 합친 결과는 비교군 노트북 셀).
 카드의 "나란히 비교 (2개)" 로 두 모델 차트를 옆에(또는 위아래로) 놓고 비교할 수 있다.
 크레인 시작 위치(`sc_init`, `lc_init`)도 노트북과 똑같이 반영한다. 점검: `python tests/test_rules.py` (`--mip` 이면 노트북 모델에 고정해 확인).
+
+### 규칙 기반 지역탐색 (`app/methods/rule_ls.py`, 2026-11-09, 설계 `model/heuristic_design.md` · 그림 `docs/heuristic_design.html`)
+협업 MIP · 보완 ver 의 결정을 그대로 탐색하는 solver-free 휴리스틱. "규칙 기반 지역탐색 (지원)" `rule_ls` · "(지원 + 순서 교환)" `rule_ls_swap` · 롤링판 두 개.
+- 해 = 크레인마다 작업 목록 (원래 크레인의 rehandle 은 본 작업 바로 앞). 이동: 넘기기(x · y) · 되돌리기 · 본 작업 앞으로 1~K칸 (w). 간섭 순서(z) · 시각(s)은 창 규칙과 같은 디코더
+- 후보마다 "당겨지는 시간 × 뒤에 기다리는 트럭 수 − 밀리는 시간(빈틈 뺀) × 트럭 수" 로 점수, 상위 M(10)개만 정확히 계산. 대기열 없는 본 작업은 지원 후보에서 뺌
+- 시작점 = 무지원 · Window–Slack v2 중 좋은 쪽부터, 지역 최적에서 무작위 두 수로 흔들기 30번. 동점이면 일찍 끝내는 해. 마지막에 노트북 제약 검사
+- 작은 몰림 인스턴스 8개: MIP 최적 대비 평균 1.0 % (지원) · 1.5 % (지원 + 교환), 1초 안팎. 실데이터 7구간 정적: 무지원 대비 19.7 % (v2 10.4 %)
+- 실험: `run_rolling.py --rls` → `full_rls` · `full_rlsswap` · `full_rlsswaponly` · `roll_rls` · `roll_rlsswap` (`--rls-time` 30 s, `--rls-replan-time` 5 s)
 
 ### 비교 실험 일괄 실행 (`experiments/run_experiments.py`)
 

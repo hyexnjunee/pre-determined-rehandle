@@ -52,6 +52,8 @@ class CoopSwap(CoopRehandle):
         out = super().switches(options)
         out["SWAP_WINDOW"] = repr(max(0, int(float(options.get("swap_window", 2) or 0))))
         out["SWAP_FIXED_TYPES"] = repr(swap_fixed_types(options))
+        # 롤링 전용 (화면 옵션 아님): 원래 크레인이 rehandle 을 이미 시작한 본 작업 → 순서 교환 안 함
+        out["SWAP_LOCKED"] = repr(tuple(options.get("_swap_locked") or ()))
         return out
 
     def extract(self, res: MethodResult, ns: dict[str, Any], inst: Instance,

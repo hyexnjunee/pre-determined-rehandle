@@ -220,6 +220,9 @@ bash deploy/run_experiment.sh real3h_mip --set real2026_3h --mip-only --swap --s
      --replan event --workers 8 --threads 8 --mip-time 900 --replan-time 10
 # ② 3시간 휴리스틱 · AGV 정보 시간 민감도 (빠름)
 bash deploy/run_experiment.sh real3h_heur --set real2026_3h --agv-info 30,60,90 --workers 16 --threads 1
+# ②′ 규칙 기반 지역탐색 (2026-11-09) — MIP 와 같은 세트에서 비교 (solver 없음, 코어 1개씩)
+bash deploy/run_experiment.sh real3h_rls --set real2026_3h --rls --methods roll_nohelp,roll_v2,roll_rls,roll_rlsswap,full_nohelp,full_v2,full_rls,full_rlsswap,full_rlsswaponly \
+     --workers 16 --threads 1 --rls-time 60
 # ③ 5시간 (오래 걸림)
 bash deploy/run_experiment.sh real5h_mip --set real2026_5h --mip-only --swap --swap-window 2 \
      --replan event --workers 8 --threads 8 --mip-time 1800 --replan-time 10

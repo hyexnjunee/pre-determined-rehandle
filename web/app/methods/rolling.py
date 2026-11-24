@@ -174,7 +174,7 @@ class RollingMethod(Method):
         order: list[str] = []
         rh_done = {jid: 0 for jid in jobs}       # 확정된 rehandle 개수 (위에서부터)
         n_solves, inner_time, n_push, n_delay, n_fallback = 0, 0.0, 0, 0, 0
-        n_frozen, n_warm = 0, 0
+        n_frozen, n_warm, n_lock = 0, 0, 0
         last_plan: dict[str, tuple[float, str]] = {}   # 직전 계획: 작업(전체 id) → (시작 시각, 크레인)
         status_inner = []
 
@@ -211,6 +211,18 @@ class RollingMethod(Method):
                 executed[tid], crane_of[tid] = st, c
                 order.append(tid)
 
+        def locked_next():
+            """(보완 ver) 원래 크레인이 rehandle 을 이미 시작(확정)했는데 아직 시작 안 한 본 작업.
+            정적 보완 ver 의 (11′) 은 원래 크레인의 rehandle 을 '실제 순서에서 j 앞의 본 작업 전부' 뒤에 두므로,
+            원래 크레인이 j 의 rehandle 을 시작했다면 그 크레인의 다음 본 작업은 j 여야 한다.
+            재계획에서 다른 작업이 j 앞으로 오면 그 조건이 깨진다 → j 를 맨 앞에 두고 교환하지 않게 한다 (SWAP_LOCKED)."""
+            out = {"SC": [], "LC": []}
+            for k in order:                                   # 확정 순서대로
+                q = tasks[k]
+                if q.type == "RH" and crane_of[k] == q.home and q.parent not in executed and q.parent not in out[q.home]:
+                    out[q.home].append(q.parent)
+            return out
+
         def crane_state(c, t):
             mine = [k for k in order if crane_of[k] == c]
             if not mine:
@@ -229,8 +241,9 @@ class RollingMethod(Method):
 
         def plan_once(ei, t, t_next, freeze_now=0):
             """시점 t 에서 한 번 계획하고 확정. 반환: (확정한 작업 수, 잘림 여부) — 실패 시 예외"""
-            nonlocal n_solves, inner_time, n_push, n_fallback, n_fast, n_trunc, n_frozen, n_warm
+            nonlocal n_solves, inner_time, n_push, n_fallback, n_fast, n_trunc, n_frozen, n_warm, n_lock
             sub_seq, truncated = {}, False
+            locked = locked_next() if self.swap else {"SC": [], "LC": []}
             for c in ("SC", "LC"):
                 lst = []
                 for jid in seqs[c]:
@@ -238,6 +251,8 @@ class RollingMethod(Method):
                         break
                     if jid not in executed:
                         lst.append(jid)
+                if locked[c]:                            # (보완 ver) rehandle 을 시작한 본 작업을 맨 앞에, 교환 금지
+                    lst = locked[c] + [x for x in lst if x not in locked[c]]
                 if plan_max and len(lst) > plan_max:
                     lst, truncated = lst[:plan_max], True
                 sub_seq[c] = lst
@@ -284,6 +299,9 @@ class RollingMethod(Method):
             # 이번 재계획에 줄 시간
             left = total - (time.perf_counter() - t0) if total else None
             method, opt = self.inner, dict(inner_opt)
+            if self.swap:
+                opt["_swap_locked"] = tuple(locked["SC"] + locked["LC"])
+                n_lock += len(opt["_swap_locked"])
             # 직전 계획을 MIP 초기해로: 지원 배정(x) = 시작해, 시작 시각(s) = 힌트. 새로 공개된 작업은 비워 둔다
             if warm and last_plan:
                 ms_s, ms_x = {}, []
@@ -450,10 +468,11 @@ class RollingMethod(Method):
                 shift = max([shift] + [abs(k - pos[t]) for k, t in enumerate(real)])
             K = int(float(inner_opt.get("swap_window", 2) or 0))
             res.metrics.update(swap_window=K, n_swaps=inv, n_swaps_ld=inv_ld, max_shift=shift,
-                               swap_fixed_types=list(swap_cfg["fixed"]))
+                               swap_fixed_types=list(swap_cfg["fixed"]), swap_locks=n_lock)
             fixed_txt = (f"{'·'.join(swap_cfg['fixed'])}끼리는 고정" if swap_cfg["fixed"] else "고정 유형 없음 (적하끼리도 교환 가능)")
             res.notes.append(f"순서 교환 (보완 ver): 재계획마다 공개된 작업 안에서 {K}칸 교환 허용, {fixed_txt}. "
-                             f"최종 순서에서 뒤바뀐 본 작업 쌍 {inv}개 (적하끼리 {inv_ld}개), 최대 {shift}칸 이동.")
+                             f"최종 순서에서 뒤바뀐 본 작업 쌍 {inv}개 (적하끼리 {inv_ld}개), 최대 {shift}칸 이동. "
+                             f"원래 크레인이 rehandle 을 시작한 본 작업은 다음 재계획에서 순서 고정 (SWAP_LOCKED, 고정 {n_lock}번).")
         if freeze:
             res.notes.append(f"작업 지시 동결: 재계획 때 크레인별로 다음 {freeze}개 작업(과 그 선행 작업)을 더 확정"
                              + (f", {fwin / 60:g}분 안에 시작할 작업만" if fwin else "") + f" — 동결로 확정한 작업 {n_frozen}개.")
@@ -526,5 +545,13 @@ def rolling_methods(methods: list[Method]) -> list[Method]:
     if "coop_swap" in by:
         out.append(RollingMethod(
             "rolling_coop_swap", "롤링 · 협업 MIP · 순서 교환 (보완 ver)", "롤링 MIP+교환", by["coop_swap"],
-            description="롤링 협업 MIP 에 본 작업 순서 교환(K칸, 적하끼리 고정)을 더한 보완판"))
+            description="롤링 협업 MIP 에 본 작업 순서 교환(K칸, 고정 유형은 옵션)을 더한 보완판"))
+    if "rule_ls" in by:
+        out.append(RollingMethod(
+            "rolling_rule_ls", "롤링 · 규칙 기반 지역탐색 (지원)", "롤링 규칙LS", by["rule_ls"],
+            description="정보가 들어올 때마다 규칙 기반 지역탐색(지원 x · 자리 y)으로 다시 계획 (solver 없음)"))
+    if "rule_ls_swap" in by:
+        out.append(RollingMethod(
+            "rolling_rule_ls_swap", "롤링 · 규칙 기반 지역탐색 (지원 + 순서 교환)", "롤링 규칙LS+교환", by["rule_ls_swap"],
+            description="롤링 규칙 기반 지역탐색에 본 작업 순서 교환(w, K칸)을 더함"))
     return out

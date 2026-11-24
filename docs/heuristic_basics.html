@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>휴리스틱 알고리즘 기본기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* docs/model_formulation_full.html 과 같은 원고형 레이아웃 · 토큰. 보완 ver 에서 바뀐 것 = --swap(청록), 순서 고정 = --fix(회색), 유형 고정 = --opt(호박) */
+:root{
+  --bg:#fbfcfd; --paper:#ffffff; --fg:#1b2029; --muted:#5b6474; --rule:#d9dee6;
+  --ink:#1f4e8c; --ink-soft:#e8eef7; --code-bg:#f2f4f7; --opt:#8a5a00; --opt-soft:#fbf3e3;
+  --swap:#0f766e; --swap-soft:#e3f3f1; --fix:#7b8494; --fix-soft:#eef0f3; --warn:#b42318; --warn-soft:#fcebea;
+  --f-body:"STIX Two Text","Times New Roman",serif;
+  --f-ui:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13161b; --paper:#191d23; --fg:#e3e7ee; --muted:#9aa3b2; --rule:#2c323c;
+  --ink:#8fb6ec; --ink-soft:#1f2a3a; --code-bg:#222831; --opt:#e3b866; --opt-soft:#2c2618;
+  --swap:#4fd1c0; --swap-soft:#15302d; --fix:#8d96a6; --fix-soft:#242a33; --warn:#f2867c; --warn-soft:#3a1f1e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13161b; --paper:#191d23; --fg:#e3e7ee; --muted:#9aa3b2; --rule:#2c323c;
+  --ink:#8fb6ec; --ink-soft:#1f2a3a; --code-bg:#222831; --opt:#e3b866; --opt-soft:#2c2618;
+  --swap:#4fd1c0; --swap-soft:#15302d; --fix:#8d96a6; --fix-soft:#242a33; --warn:#f2867c; --warn-soft:#3a1f1e; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px;line-height:1.7}
+.wrap{max-width:920px;margin:0 auto;padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));padding-block:40px 80px}
+header{border-bottom:2px solid var(--fg);padding-bottom:20px;margin-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-body);font-weight:600;font-size:clamp(24px,4vw,32px);line-height:1.25;margin:6px 0 10px;text-wrap:balance}
+.abstract{font-size:14.5px;color:var(--muted);max-width:72ch;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;padding:14px 0;border-bottom:1px solid var(--rule);font-size:13.5px}
+nav a{color:var(--ink);text-decoration:none}
+nav a:hover,nav a:focus-visible{text-decoration:underline}
+section{padding-top:38px}
+h2{font-family:var(--f-body);font-weight:600;font-size:22px;margin:0 0 4px;display:flex;gap:10px;align-items:baseline;text-wrap:balance}
+h2 .sec{font-family:var(--f-ui);font-size:14px;color:var(--ink);font-weight:600}
+h3{font-size:15px;font-weight:600;margin:26px 0 8px}
+p{margin:8px 0;max-width:74ch}
+.lead{color:var(--muted);font-size:14px;margin-bottom:12px}
+code,.code{font-family:var(--f-mono);font-size:12.5px;background:var(--code-bg);padding:1px 5px;border-radius:3px;color:var(--fg)}
+pre{font-family:var(--f-mono);font-size:12.5px;line-height:1.55;background:var(--code-bg);padding:12px 14px;border-radius:4px;overflow-x:auto;margin:10px 0}
+pre .c{color:var(--muted)} pre .hl{color:var(--swap);font-weight:500}
+b.sw,span.sw{color:var(--swap)} span.fx{color:var(--fix)} span.op{color:var(--opt)} span.wr{color:var(--warn)}
+
+.tbl{overflow-x:auto;margin:10px 0 4px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+thead th{border-top:1.5px solid var(--fg);border-bottom:1px solid var(--fg);font-weight:600;font-size:12.5px;letter-spacing:.03em;color:var(--muted)}
+tbody tr:last-child td{border-bottom:1.5px solid var(--fg)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.nw{white-space:nowrap}
+tr.chg td{background:var(--swap-soft)}
+tr.chg td:first-child{box-shadow:inset 3px 0 0 var(--swap)}
+tr.group td{background:var(--ink-soft);font-weight:600;font-size:12.5px;color:var(--ink);padding:5px 10px;letter-spacing:.03em}
+
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.cmp > div{min-width:0;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:12px 16px}
+.cmp h4{margin:0 0 4px;font-size:13px;letter-spacing:.04em;color:var(--muted);font-weight:600}
+.cmp .new{border-color:var(--swap);box-shadow:inset 0 3px 0 var(--swap)}
+.cmp ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+.cmp li{margin:3px 0}
+@media (max-width:680px){.cmp{grid-template-columns:1fr}}
+
+.eq{background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:14px 16px 12px;margin:14px 0}
+.eq .math{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.eq .head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:2px}
+.eq .name{font-weight:600;font-size:14px}
+.tag{font-size:11.5px;letter-spacing:.04em;padding:1px 7px;border-radius:999px;border:1px solid var(--rule);color:var(--muted);white-space:nowrap}
+.tag.chg{border-color:var(--swap);color:var(--swap);background:var(--swap-soft)}
+.tag.cause{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.tag.opt{border-color:var(--opt);color:var(--opt);background:var(--opt-soft)}
+.eq .desc{font-size:14px;margin-top:6px;max-width:none}
+.eq.chg{border-left:3px solid var(--swap)}
+.eq.cause{border-left:3px solid var(--warn)}
+.eq.old{opacity:.8}
+
+.note{border-left:3px solid var(--ink);background:var(--ink-soft);padding:10px 14px;margin:14px 0;font-size:14px}
+.note p{margin:4px 0}
+.note.sw{border-color:var(--swap);background:var(--swap-soft)}
+
+figure{margin:18px 0 6px}
+figure .fig{overflow-x:auto;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:12px}
+figcaption{font-size:13px;color:var(--muted);margin-top:6px;max-width:none}
+.fig svg{display:block}
+.fig mjx-container svg{display:inline}
+.fig svg text{font-family:var(--f-ui);fill:var(--fg)}
+.fig svg .mut{fill:var(--muted)} .fig svg .t-sw{fill:var(--swap)} .fig svg .t-warn{fill:var(--warn)} .fig svg .t-op{fill:var(--opt)} .fig svg .t-fix{fill:var(--fix)} .fig svg .t-ink{fill:var(--ink)}
+svg .axis{stroke:var(--rule)} svg .grid{stroke:var(--rule);stroke-dasharray:2 4}
+svg .b-main{fill:var(--paper);stroke:var(--fg);stroke-width:1.2}
+svg .b-ld{fill:var(--ink-soft);stroke:var(--ink);stroke-width:1.2}
+svg .b-rh{fill:var(--opt-soft);stroke:var(--opt);stroke-width:1.2;stroke-dasharray:4 2}
+svg .b-k{fill:var(--swap-soft);stroke:var(--swap);stroke-width:1.6}
+svg .b-idle{fill:url(#hatch);stroke:var(--warn);stroke-width:1}
+svg .wait{stroke:var(--warn);stroke-width:3}
+svg .ok{stroke:var(--swap);stroke-width:3}
+svg .hatchline{stroke:var(--warn);stroke-width:1;opacity:.55}
+svg .arc-s{fill:none;stroke:var(--swap);stroke-width:2}
+svg .arc-p{fill:none;stroke:var(--fix);stroke-width:1.4}
+svg .arc-f{fill:none;stroke:var(--opt);stroke-width:1.6;stroke-dasharray:5 3}
+svg .node{fill:var(--paper);stroke:var(--fg);stroke-width:1.2}
+svg .node-ld{fill:var(--ink-soft);stroke:var(--ink);stroke-width:1.2}
+svg .c-s{fill:var(--swap-soft);stroke:var(--swap)} svg .c-p{fill:var(--fix-soft);stroke:var(--fix)}
+svg .c-f{fill:var(--opt-soft);stroke:var(--opt)} svg .c-n{fill:var(--paper);stroke:var(--rule)}
+svg .c-d{fill:var(--code-bg);stroke:var(--rule)}
+svg .rng{fill:var(--swap-soft);stroke:var(--swap)} svg .cell{fill:none;stroke:var(--rule)}
+svg .pi{fill:var(--fg)}
+svg .arrow{stroke:var(--fg);stroke-width:1.3;fill:none}
+svg .arrow-sw{stroke:var(--swap);stroke-width:1.6;fill:none}
+svg .band{fill:var(--swap-soft);opacity:.55}
+
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:22px;height:0;vertical-align:middle;margin-right:5px;border-top:2px solid}
+.legend i.s{border-color:var(--swap)} .legend i.p{border-color:var(--fix)} .legend i.f{border-top:2px dashed var(--opt)}
+.legend i.box{width:14px;height:12px;border:1.2px solid;border-radius:2px}
+.legend i.box.s{background:var(--swap-soft);border-color:var(--swap)} .legend i.box.p{background:var(--fix-soft);border-color:var(--fix)}
+.legend i.box.f{background:var(--opt-soft);border-color:var(--opt)} .legend i.box.n{background:var(--paper);border-color:var(--rule)}
+
+.mult{display:grid;gap:6px}
+.mult .row{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:center;border-top:1px solid var(--rule);padding-top:8px}
+.mult .row:first-child{border-top:0;padding-top:0}
+.mult .k{font-weight:600;font-size:14px}
+.mult .k small{display:block;font-weight:400;color:var(--muted);font-size:12px;line-height:1.4}
+
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px;font-size:13.5px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;padding:5px 12px;border:0;background:var(--paper);color:var(--fg);cursor:pointer;border-left:1px solid var(--rule)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--swap);color:var(--paper);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+label.chk{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.panels{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.panels > div{min-width:0}
+.panels h5{margin:0 0 4px;font-size:12.5px;color:var(--muted);font-weight:600;letter-spacing:.03em}
+@media (max-width:760px){.panels{grid-template-columns:1fr}}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.counts div{border:1px solid var(--rule);border-radius:4px;padding:8px 10px;background:var(--bg)}
+.counts b{display:block;font-size:20px;font-variant-numeric:tabular-nums;font-family:var(--f-body)}
+.counts span{font-size:12px;color:var(--muted)}
+
+.seqfig{display:grid;gap:8px;font-size:12.5px}
+.seqrow{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1.4fr) 64px;gap:10px;align-items:center}
+.seqrow.head{color:var(--muted);font-size:12px;font-weight:600}
+.chips{display:flex;gap:3px;flex-wrap:wrap}
+.chip{border:1px solid var(--rule);border-radius:3px;padding:2px 4px;background:var(--paper);font-family:var(--f-mono);font-size:11px;white-space:nowrap}
+.chip.up{border-color:var(--swap);background:var(--swap-soft)}
+.chip.dn{border-color:var(--opt);background:var(--opt-soft)}
+.chip sup{font-family:var(--f-ui);font-size:10px;margin-left:2px}
+.chip.up sup{color:var(--swap)} .chip.dn sup{color:var(--opt)}
+@media (max-width:640px){.seqrow{grid-template-columns:44px minmax(0,1fr)}.seqrow .lc,.seqrow .ob{grid-column:2}}
+
+footer{margin-top:52px;padding-top:14px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--muted)}
+mjx-container[display="true"]{margin:.4em 0 !important}
+@media (max-width:520px){.eq{padding:12px}}
+ul.tight{margin:8px 0;padding-left:20px;font-size:14.5px;max-width:78ch}
+ul.tight li{margin:4px 0}
+ul.refs{margin:6px 0;padding-left:20px;font-size:14px;max-width:none}
+ul.refs li{margin:6px 0}
+ul.refs a{color:var(--ink)}
+.ex{border:1px dashed var(--swap);background:var(--swap-soft);border-radius:4px;padding:9px 14px;margin:12px 0;font-size:14px}
+.ex b{color:var(--swap)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Study guide · 휴리스틱 알고리즘 기본기 · 2026-11-10</div>
+  <h1>휴리스틱 알고리즘 기본기: 우리 문제로 배우기</h1>
+  <p class="abstract">휴리스틱을 "그럴듯한 규칙 모음"이 아니라 설계할 수 있는 대상으로 보기 위한 기본 개념을, 트윈 ARMG rehandle 지원 문제에 하나씩 대입해 정리했다. 순서는 표현 → 구성 → 개선 → 메타휴리스틱 → 문제 구조 → 롤링 → 실험 설계. 각 장 끝에 이 저장소 코드로 해 볼 연습이 있다.</p>
+</header>
+
+<nav aria-label="목차">
+  <a href="#map">0. 큰 그림</a><a href="#why">1. 왜 휴리스틱</a><a href="#rep">2. 표현 · 디코더</a><a href="#cons">3. 구성형</a>
+  <a href="#ls">4. 지역탐색</a><a href="#meta">5. 메타휴리스틱</a><a href="#struct">6. 문제 구조</a><a href="#online">7. 롤링 · 온라인</a>
+  <a href="#exp">8. 실험 설계</a><a href="#ours">9. 우리 휴리스틱 다시 보기</a><a href="#plan">10. 공부 순서</a><a href="#refs">11. 읽을거리</a>
+</nav>
+
+<section id="map">
+  <h2><span class="sec">§0</span>큰 그림</h2>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 760 200" width="100%" style="min-width:620px" role="img" aria-label="휴리스틱의 층: 표현과 디코더 위에 구성형, 개선형, 메타휴리스틱">
+        <g id="layers"></g>
+      </svg>
+    </div>
+    <figcaption>그림 1. 휴리스틱은 층으로 보면 쉽다. 맨 아래 "해를 어떻게 적고 어떻게 시각으로 바꾸나"(표현 · 디코더)가 정해져야 그 위에서 처음 해를 만들고(구성형), 고치고(개선형), 갇히지 않게 하는(메타휴리스틱) 방법을 고를 수 있다. 오른쪽 = 우리 코드의 해당 부분.</figcaption>
+  </figure>
+  <div class="note"><p>한 줄 요약: <b>좋은 휴리스틱 = 좋은 표현 + 빠른 평가 + 문제 구조를 쓴 이웃 + 갇히지 않는 장치 + 정직한 실험</b>. 메타휴리스틱 이름(GA, SA …)을 고르는 것은 마지막 단계다.</p></div>
+</section>
+
+<section id="why">
+  <h2><span class="sec">§1</span>왜 휴리스틱인가</h2>
+  <ul class="tight">
+    <li><b>문제가 어렵다</b>: 크레인 하나만 봐도 "도착 시각이 있는 작업들의 완료 시간 합 최소" \(1\,|\,r_j\,|\,\sum C_j\) 는 강 NP-hard. 우리는 크레인 두 대 + 간섭 + rehandle 배정까지 있다.</li>
+    <li><b>MIP 는 정답 기준이지만 느리다</b>: 작은 인스턴스는 최적, 실데이터 3 · 5시간은 수백~수천 초. 롤링에서는 정보가 들어올 때마다 몇 초 안에 다시 정해야 한다.</li>
+    <li><b>대신 잃는 것</b>: 최적 보장. 그래서 휴리스틱은 항상 <b>품질(MIP 최적 · 하한 대비 gap)</b> 과 <b>시간</b> 두 축으로 평가한다.</li>
+  </ul>
+  <div class="tbl"><table>
+    <thead><tr><th>용어</th><th>뜻</th><th>우리 예</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">정확해법</td><td>최적을 보장 (MIP, 분지한정, DP)</td><td>협업 MIP · 보완 ver MIP (Gurobi)</td></tr>
+      <tr><td class="nw">휴리스틱</td><td>문제 전용 규칙으로 좋은 해를 빨리</td><td>Window–Slack v1/v2, LonRem/RemReq</td></tr>
+      <tr><td class="nw">메타휴리스틱</td><td>여러 문제에 쓰는 탐색 틀 (지역 최적 탈출)</td><td>규칙 기반 지역탐색의 ILS</td></tr>
+      <tr><td class="nw">매스휴리스틱</td><td>MIP 를 부품으로 쓰는 휴리스틱</td><td>롤링 협업 MIP (부분 문제를 MIP 로)</td></tr>
+      <tr><td class="nw">gap · RPD</td><td>(휴리스틱 − 기준) / 기준 × 100</td><td>웹 "MIP 대비" 칸</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="rep">
+  <h2><span class="sec">§2</span>해의 표현과 디코더 — 가장 먼저 정할 것</h2>
+  <p>해를 <b>무엇으로 적느냐(표현, encoding)</b> 가 탐색할 공간과 이웃을 정한다. 시각까지 직접 적는 대신 <b>순서만 적고 디코더가 시각을 계산</b> 하는 간접 표현이 스케줄링의 기본이다.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>개념</th><th>내용</th><th>우리 문제에서</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">직접 표현</td><td>시작 시각 \(s_i\) 를 직접 바꿈</td><td>제약을 깨기 쉬워 거의 안 씀</td></tr>
+      <tr><td class="nw">간접 표현 + 디코더</td><td>순서(목록 · 우선순위)를 바꾸고 시각은 계산</td><td>크레인별 작업 목록 → <code>window_rule.decode</code></td></tr>
+      <tr><td class="nw">semi-active</td><td>순서를 안 바꾸고는 어떤 작업도 앞당길 수 없는 스케줄 (= 가장 이른 시작)</td><td>디코더 결과. 목적이 시각에 대해 줄지 않으면 이 중에 최적이 있다</td></tr>
+      <tr><td class="nw">active · non-delay</td><td>active = 다른 작업을 늦추지 않고 앞당길 수 없는 것, non-delay = 할 수 있는 작업이 있으면 크레인을 놀리지 않음</td><td>non-delay 만 보면 최적을 놓칠 수 있음 (일부러 기다리는 해) → 간섭 순서 문제와 같은 이야기</td></tr>
+      <tr><td class="nw">schedule generation scheme</td><td>serial (작업 순서대로 하나씩 가장 이른 시각) · parallel (시각을 앞으로 옮기며 할 수 있는 작업 중 고름)</td><td>우리 디코더는 parallel 에 가깝고, 간섭 때 두 경우를 끝까지 계산(rollout)</td></tr>
+      <tr><td class="nw">완전성</td><td>표현이 최적해를 담을 수 있나</td><td>목록만으로는 간섭 순서 \(z\) 를 다 못 담음 → MIP 해 목록을 디코더에 넣어도 0~17 % 나쁨 (P9)</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 760 170" width="100%" style="min-width:600px" role="img" aria-label="semi-active 와 non-delay 의 차이">
+        <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="hatchline"/></pattern></defs>
+        <g id="sched"></g>
+      </svg>
+    </div>
+    <figcaption>그림 2. 같은 두 작업, 두 디코딩. 위(non-delay): 크레인이 비자마자 지금 할 수 있는 긴 작업 A 를 시작 → 곧 도착한 급한 작업 B 가 기다림. 아래: 잠깐 기다렸다 B 먼저 → 합이 더 작다. 표현/디코더가 "일부러 기다리기"를 담을 수 있어야 이런 해를 찾는다.</figcaption>
+  </figure>
+  <div class="ex"><b>연습 2</b> · <code>web/app/methods/window_rule.py</code> 의 <code>decode</code> 를 읽고, 같은 목록에서 <code>rollout=False</code> (탐욕) 와 <code>True</code> 의 목적값을 생성 인스턴스 몇 개로 비교해 보기. 차이가 생기는 곳은 두 크레인 머리 작업이 간섭할 때다.</div>
+</section>
+
+<section id="cons">
+  <h2><span class="sec">§3</span>구성형 휴리스틱 — 처음 해 만들기</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>종류</th><th>아이디어</th><th>우리 예</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">디스패칭 규칙</td><td>크레인이 비면 대기 작업 중 규칙으로 하나 고름: FCFS, SPT (짧은 것 먼저), EDD (마감 먼저), ATC 같은 합성 지수</td><td>현장 = predetermined 순서(FCFS 류). LonRem · RemReq (Carlo & Martínez-Acevedo 2015) 는 지원 우선순위 규칙</td></tr>
+      <tr><td class="nw">탐욕 (greedy)</td><td>매 단계 지금 가장 좋아 보이는 결정을 확정</td><td>Window–Slack v1/v2: GO 하나씩 지원 여부를 앞에서부터 확정</td></tr>
+      <tr><td class="nw">삽입 (insertion)</td><td>작업을 하나씩 현재 해의 가장 싼 자리에 넣음 (cheapest insertion), 후회값(regret) 으로 순서 정하기</td><td>rehandle 을 반대편 목록의 가장 싼 틈에 넣기 = 우리 "넘기기" 의 자리 고르기</td></tr>
+      <tr><td class="nw">분해 · 근시안</td><td>문제를 시간 · 크레인으로 나눠 차례로</td><td>롤링 호라이즌 자체가 시간 분해</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>요점</b>: 구성형은 빠르지만 앞에서 확정한 결정을 되돌리지 못한다 (v2 가 seed 3 에서 무지원보다 나빴던 이유). 그래서 보통 <b>구성형 → 개선형</b> 으로 잇는다.</p>
+  <div class="ex"><b>연습 3</b> · 크레인 하나, 도착 시각 \(a_j\) · 처리시간 \(p_j\) 가 있는 작업 10개로 FCFS · SPT · "도착한 것 중 SPT" 의 \(\sum C_j\) 를 비교하는 20줄짜리 스크립트. 마지막 규칙이 왜 대개 좋은지, 언제 나쁜지(긴 작업이 막 시작한 직후 짧은 작업 도착) 보기 → 그림 2 와 같은 현상.</div>
+</section>
+
+<section id="ls">
+  <h2><span class="sec">§4</span>지역탐색 — 해 고치기</h2>
+  <p>현재 해 \(S\) 에서 작은 변화(<b>이동, move</b>) 로 갈 수 있는 해들의 집합이 <b>이웃(neighborhood)</b> \(N(S)\). 더 좋은 이웃이 없으면 <b>지역 최적</b>.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>설계 요소</th><th>선택지</th><th>우리 선택</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">이동</td><td>swap (두 개 맞바꿈), insert (하나 빼서 다른 자리), 2-opt, block move …</td><td>넘기기 · 되돌리기 (rehandle 을 다른 목록으로 insert), 본 작업 덩어리를 1~K칸 앞으로 (block insert)</td></tr>
+      <tr><td class="nw">이웃 크기</td><td>크면 좋은 해가 많지만 한 번 보는 데 오래 걸림</td><td>점수로 후보를 좁혀 상위 M(10)개만 정확히 계산</td></tr>
+      <tr><td class="nw">고르는 법</td><td>first improvement (처음 좋아지는 것) · best improvement (다 보고 최선)</td><td>상위 M 개 안에서 best</td></tr>
+      <tr><td class="nw">평가</td><td>매번 처음부터 계산 vs <b>델타 평가</b>(바뀐 부분만)</td><td>점수 = 지연 전파로 O(n) 어림(델타), 확정은 디코더 전체 계산 + 캐시</td></tr>
+      <tr><td class="nw">후보 줄이기</td><td>candidate list, don't-look bits, <b>임계 경로 이웃</b> (job shop 의 critical block 위 이동만)</td><td>R1: 대기열 없는 작업은 후보에서 뺌 = 임계 경로 위만 보는 것과 같은 생각</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 760 210" width="100%" style="min-width:600px" role="img" aria-label="탐색 지형: 지역 최적, 흔들기, 다시 내려가기">
+        <defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--swap)"/></marker>
+        <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--warn)"/></marker></defs>
+        <g id="land"></g>
+      </svg>
+    </div>
+    <figcaption>그림 3. 목적값 지형 (아래일수록 좋음). 지역탐색은 가장 가까운 골짜기(지역 최적)에서 멈춘다. ILS 는 거기서 몇 수 흔들어(빨강) 옆 골짜기로 넘어간 뒤 다시 내려가고(초록), 좋아졌을 때만 옮긴다. 우리 교환판에서 흔들기 없이 한 번만 내려가면 MIP 대비 평균 11.6 %, 30번 흔들면 1.5 %.</figcaption>
+  </figure>
+  <div class="ex"><b>연습 4</b> · 웹 "규칙 기반 지역탐색" 옵션 <code>candidates</code> (M) 를 1 · 5 · 10 · 30, <code>ils_rounds</code> 를 0 · 10 · 30 으로 바꿔 작은 몰림 인스턴스에서 gap 과 시간을 표로. "이웃을 많이 보기 vs 자주 흔들기" 의 트레이드오프가 보인다.</div>
+</section>
+
+<section id="meta">
+  <h2><span class="sec">§5</span>메타휴리스틱 — 지역 최적에서 빠져나오기</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>방법</th><th>핵심 아이디어</th><th>정할 것</th><th>우리 문제에 맞나</th></tr></thead>
+    <tbody>
+      <tr><td class="nw"><b>ILS</b> (반복 지역탐색)</td><td>지역 최적에서 흔들기 → 다시 지역탐색 → 좋으면 받아들임</td><td>흔들기 세기, 받아들이는 기준</td><td>지금 씀. 단순하고 지역탐색이 좋을 때 강함</td></tr>
+      <tr><td class="nw"><b>LNS / ALNS</b></td><td>해의 큰 부분을 지우고(destroy) 다시 짓기(repair). ALNS 는 여러 destroy/repair 중 잘 되는 것을 더 자주</td><td>지울 범위, 다시 짓는 규칙(탐욕 · MIP)</td><td>매우 잘 맞음: "시간창 [t, t+Δ] 의 지원을 다 지우고 다시 넣기", repair 를 작은 MIP 로 하면 매스휴리스틱</td></tr>
+      <tr><td class="nw">SA (담금질)</td><td>나쁜 이동도 확률 \(e^{-\Delta/T}\) 로 받아들이고 \(T\) 를 줄임</td><td>온도 일정</td><td>쉽지만 평가가 비싸면 느림 (우리 디코더는 n 이 크면 비쌈)</td></tr>
+      <tr><td class="nw">Tabu</td><td>최근 이동을 금지 목록에 넣어 되돌아가지 않게, 가장 좋은 이웃으로 계속 이동</td><td>금지 기간, 예외 규칙</td><td>job shop 에서 임계 경로 이웃과 함께 강함 (Nowicki & Smutnicki 1996) → 간섭 순서 이웃을 넣을 때 후보</td></tr>
+      <tr><td class="nw">VNS</td><td>이웃을 작은 것부터 큰 것으로 바꿔 가며</td><td>이웃 순서</td><td>"넘기기 → 교환 → 묶음 이동" 순서로 자연스러움 (우리 2단계 R6 이 작은 VNS)</td></tr>
+      <tr><td class="nw">GA (유전)</td><td>해 집단, 교차 · 변이</td><td>교차 연산자 (순서 표현에 맞게)</td><td>목록 두 개 + 지원 배정이라 교차 설계가 까다로움. 비교용으로는 흔함</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><p><b>고르는 기준</b>: (1) 한 번 평가가 얼마나 비싼가 (비싸면 ILS · LNS 처럼 적게 평가하는 쪽), (2) 문제 구조를 이웃에 넣을 수 있나, (3) 파라미터가 적은가. 우리 문제는 평가가 비싸고(디코더) 구조(지연 전파 · 시각 창)가 뚜렷해서 <b>ILS → LNS</b> 순서가 자연스럽다.</p></div>
+  <div class="ex"><b>연습 5</b> · LNS 하나: 현재 해에서 시각 \([t, t+30\text{분}]\) 에 시작하는 지원을 모두 되돌리고, 그 구간 rehandle 을 점수 순서로 다시 넣기 (넘기기 이동 재사용). <code>rule_ls.py</code> 의 ILS 흔들기 자리에 넣고 비교.</div>
+</section>
+
+<section id="struct">
+  <h2><span class="sec">§6</span>문제 구조를 쓰기 — 휴리스틱이 "수학적" 이 되는 곳</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>도구</th><th>뜻</th><th>우리 예 (heuristic_design 의 성질)</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">교환 논법</td><td>이웃한 두 작업을 바꿨을 때 목적 변화로 규칙을 증명 (SPT 최적성 증명이 대표)</td><td>P7: 기다리는 동안 다음 작업이 끝나면 먼저 하는 것이 손해 없음</td></tr>
+      <tr><td class="nw">지배 규칙</td><td>어떤 해는 다른 해보다 절대 좋을 수 없음 → 안 봐도 됨</td><td>P3 (대기열 없으면 지원 이득 0), P5 (위 rehandle 부터)</td></tr>
+      <tr><td class="nw">하한</td><td>완화 문제의 최적값 ≤ 원래 최적값 → 휴리스틱 품질을 MIP 없이도 잼</td><td>완벽 지원 하한 (rehandle · 간섭 없앰), 지원 잠재력 \(P\)</td></tr>
+      <tr><td class="nw">민감도 · 지연 전파</td><td>한 작업이 \(\Delta\) 움직일 때 목적 변화의 식</td><td>P2: \(\Delta\) × 뒤로 이어지는 크레인 대기 트럭 수 → 점수</td></tr>
+      <tr><td class="nw">분해 · 그래프</td><td>순서가 정해지면 시각 = 최장 경로</td><td>P1. Briskorn & Angeloudis (2016) 도 predetermined 순서를 최단 경로로 표현</td></tr>
+    </tbody>
+  </table></div>
+  <div class="ex"><b>연습 6</b> · 크레인 하나 \(1|r_j|\sum C_j\) 에서 "이웃 두 작업 \(i, j\) 를 바꾸면 합이 줄어드는 조건" 을 직접 유도해 보기 (경우: 둘 다 이미 도착 / \(j\) 가 아직). 결과가 우리 P7 · 교환 점수(<code>_swap_score</code>)와 같은지 확인.</div>
+</section>
+
+<section id="online">
+  <h2><span class="sec">§7</span>롤링 · 온라인 — 정보가 나중에 올 때</h2>
+  <ul class="tight">
+    <li><b>정적 vs 롤링</b>: 정적은 모든 도착을 앎(상한), 롤링은 공개된 것만으로 계획하고 일부만 확정(commit) → 다음 정보 때 다시.</li>
+    <li><b>근시안</b>: 지금 보이는 작업에 최적인 계획이 나중에 나쁠 수 있음. 동점 해 중 늦게 하는 해를 고르면 특히 (P10).</li>
+    <li><b>정보 비대칭</b>: AGV 는 60분 전, 외부트럭은 도착 때 → 보이는 쪽(적하)을 과하게 돕는다 (P8, L2_05).</li>
+    <li><b>대응</b>: 확정 범위 줄이기(동결), 미래 도착을 도착률로 어림한 비용, 강건(robust) 목적, 시나리오 표본. 평가는 "정적 상한 대비 정보 손실 %" 로.</li>
+  </ul>
+</section>
+
+<section id="exp">
+  <h2><span class="sec">§8</span>실험 설계 — 휴리스틱 논문에서 제일 많이 지적받는 곳</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>항목</th><th>지켜야 할 것</th><th>우리 상태</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">인스턴스</td><td>작은 것(최적 비교) + 현실 크기 + 어려운 경우, 생성 규칙 공개</td><td>몰림 8개 · rolling5h/10h · real2026 104개</td></tr>
+      <tr><td class="nw">기준</td><td>MIP 최적 또는 하한, 기존 휴리스틱, 현재 운영</td><td>협업 MIP · v2 · 무지원 · 실제 기록</td></tr>
+      <tr><td class="nw">지표</td><td>gap/RPD 평균 · 최대, 최적 찾은 수, 시간</td><td>웹 · report.md 에 있음</td></tr>
+      <tr><td class="nw">무작위성</td><td>시드 여러 개 (5~10) 로 평균 · 분산</td><td><b>아직 시드 0 하나</b> → 해야 함</td></tr>
+      <tr><td class="nw">통계</td><td>짝 비교 (Wilcoxon signed-rank), 성능 프로파일</td><td>아직</td></tr>
+      <tr><td class="nw">파라미터</td><td>조정 세트와 평가 세트 분리 (irace 같은 자동 조정)</td><td>M · 흔들기 수를 같은 세트로 정함 → 분리 필요</td></tr>
+      <tr><td class="nw">구성요소 분석</td><td>하나씩 끄며 기여 보기 (ablation)</td><td>v2 시작점 · R1 · 2단계 · ILS 를 하나씩 꺼 보기</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="ours">
+  <h2><span class="sec">§9</span>우리 휴리스틱을 이 말로 다시 보기</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>개념</th><th>규칙 기반 지역탐색에서</th><th>코드</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">표현</td><td>크레인별 작업 목록 (간접 표현)</td><td><code>seqs</code></td></tr>
+      <tr><td class="nw">디코더</td><td>semi-active + 간섭 rollout</td><td><code>window_rule.decode</code></td></tr>
+      <tr><td class="nw">구성형</td><td>무지원(현장 순서) · v2 (선택)</td><td><code>starts_</code></td></tr>
+      <tr><td class="nw">이웃</td><td>넘기기(insert) · 되돌리기 · 블록 이동(1~K)</td><td><code>_assist_moves · _unassist_moves · _swap_moves</code></td></tr>
+      <tr><td class="nw">델타 평가 · 후보 목록</td><td>지연 전파 점수, 상위 M 개</td><td><code>pull_gain · push_cost · _swap_score</code></td></tr>
+      <tr><td class="nw">지배 규칙</td><td>R1 · R2 (접두)</td><td><code>_assist_moves</code> 앞부분</td></tr>
+      <tr><td class="nw">VNS 식 단계</td><td>지원만 → 지원 + 교환</td><td><code>descend</code></td></tr>
+      <tr><td class="nw">메타휴리스틱</td><td>ILS (무작위 두 수, 30번)</td><td><code>ils_rounds</code></td></tr>
+      <tr><td class="nw">검증</td><td>노트북 제약 독립 검사</td><td><code>rules.verify</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="plan">
+  <h2><span class="sec">§10</span>공부 순서 (3주 예)</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>주</th><th>읽기</th><th>해 보기</th></tr></thead>
+    <tbody>
+      <tr><td class="nw">1주</td><td>Pinedo 스케줄링 책: 단일 기계 \(1|r_j|\sum C_j\), 디스패칭 규칙, 교환 논법 · Talbi 1장 (휴리스틱 분류 · 표현)</td><td>연습 3 (FCFS · SPT), 연습 6 (교환 조건 유도), 연습 2 (디코더 읽기)</td></tr>
+      <tr><td class="nw">2주</td><td>Hoos & Stützle 또는 Talbi 의 지역탐색 장 · Handbook of Metaheuristics 의 ILS 장 · Kolisch & Hartmann (schedule generation scheme)</td><td>연습 4 (M · 흔들기), <code>rule_ls.py</code> 를 처음부터 끝까지 따라 읽기</td></tr>
+      <tr><td class="nw">3주</td><td>Handbook 의 LNS 장 + Ropke & Pisinger (ALNS) · Nowicki & Smutnicki (임계 경로 이웃) · 크레인 문헌 (아래)</td><td>연습 5 (LNS 하나), 시드 5개 · Wilcoxon 으로 v2 · 규칙 LS · LNS 비교</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="refs">
+  <h2><span class="sec">§11</span>읽을거리</h2>
+  <h3>기본기 (교재 · 고전)</h3>
+  <ul class="refs">
+    <li>M. L. Pinedo, <i>Scheduling: Theory, Algorithms, and Systems</i>, Springer — 단일 기계 · 디스패칭 규칙 · 교환 논법</li>
+    <li>E.-G. Talbi, <i>Metaheuristics: From Design to Implementation</i>, Wiley (2009) — 표현 · 이웃 · 메타휴리스틱 설계 전반</li>
+    <li>H. H. Hoos, T. Stützle, <i>Stochastic Local Search: Foundations and Applications</i>, Morgan Kaufmann (2004) — 지역탐색 · 실험 방법</li>
+    <li>M. Gendreau, J.-Y. Potvin (eds.), <i>Handbook of Metaheuristics</i>, Springer — 특히 "Iterated Local Search" (Lourenço, Martin, Stützle), "Large Neighborhood Search" (Pisinger, Ropke) 장</li>
+    <li>R. Kolisch, S. Hartmann (1999), Heuristic algorithms for the resource-constrained project scheduling problem: classification and computational analysis — serial · parallel schedule generation scheme</li>
+    <li>E. Nowicki, C. Smutnicki (1996), A fast taboo search algorithm for the job shop problem, <i>Management Science</i> — 임계 경로 위 이동만 보는 이웃</li>
+    <li>S. Ropke, D. Pisinger (2006), An adaptive large neighborhood search heuristic for the pickup and delivery problem with time windows, <i>Transportation Science</i> — ALNS</li>
+  </ul>
+  <h3>크레인 · 우리 문제와 가까운 것</h3>
+  <ul class="refs">
+    <li>D. Briskorn, P. Angeloudis (2016), <a href="https://portal.mardi4nfdi.de/wiki/Publication:908295">Scheduling co-operating stacking cranes with predetermined container sequences</a>, <i>Discrete Applied Mathematics</i> — predetermined 순서 + 협업, 최단 경로 표현 (<b>가장 가까움, 먼저 읽기</b>)</li>
+    <li>H. J. Carlo, F. L. Martínez-Acevedo (2015), <a href="https://dblp.uni-trier.de/rec/journals/candie/CarloM15.html">Priority rules for twin automated stacking cranes that collaborate</a>, <i>Computers & Industrial Engineering</i> — LonRem · RemReq 의 출처</li>
+    <li>I. F. A. Vis, H. J. Carlo (2010), <a href="https://pubsonline.informs.org/doi/references/10.1287/trsc.1090.0298">Sequencing two cooperating automated stacking cranes in a container terminal</a>, <i>Transportation Science</i> 44(2)</li>
+    <li>T. Park 외 (2010), <a href="https://www.econbiz.de/Record/real-time-scheduling-for-twin-rmgs-in-an-automated-container-yard/10008858892">Real-time scheduling for twin RMGs in an automated container yard</a>, <i>OR Spectrum</i> — 적하 AGV 정보 가정의 출처 (류광열 교수님 연구실)</li>
+    <li>N. Boysen, D. Briskorn, F. Meisel (2017), <a href="https://ideas.repec.org/a/eee/ejores/v258y2017i1p343-357.html">A generalized classification scheme for crane scheduling with interference</a>, <i>EJOR</i> 258(1) — 간섭이 있는 크레인 문제 분류</li>
+    <li>H. J. Carlo, I. F. A. Vis, K. J. Roodbergen (2014), Storage yard operations in container terminals: literature overview, trends, and research directions, <i>EJOR</i> — 야드 운영 리뷰</li>
+  </ul>
+</section>
+
+<footer><p>정리: <code>model/heuristic_basics.md</code> (같은 내용) · 우리 휴리스틱: <code>docs/heuristic_design.html</code> · 수리모형: <code>docs/model_formulation_swap.html</code>. 서지 정보는 2026-11-10 확인, 교재 판 번호는 가장 최근 판을 보면 됨.</p></footer>
+</div>
+
+<script>
+(function(){
+  const NS='http://www.w3.org/2000/svg';
+  const el=(tag,attrs,parent,text)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;};
+  /* 그림 1 */
+  (function(){
+    const g=document.getElementById('layers');
+    const rows=[['메타휴리스틱','지역 최적에서 빠져나오기','ILS · LNS · SA · Tabu','ILS 30번 (ils_rounds)'],
+                ['개선형 (지역탐색)','이웃 · 델타 평가 · 후보 줄이기','swap · insert · 임계 경로','넘기기 · 되돌리기 · 블록 이동, 지연 전파 점수'],
+                ['구성형','처음 해','디스패칭 · 탐욕 · 삽입','무지원 (현장 순서) · v2'],
+                ['표현 · 디코더','해를 어떻게 적고 시각으로 바꾸나','간접 표현 · semi-active · SGS','크레인별 목록 → decode']];
+    rows.forEach((r,i)=>{const y=8+i*47;const w=470-i*0;
+      el('rect',{x:10,y,width:470,height:40,rx:4,class:i===3?'b-k':'b-main'},g);
+      el('text',{x:24,y:y+17,'font-size':13,'font-weight':600},g,r[0]);
+      el('text',{x:24,y:y+33,'font-size':11.5,class:'mut'},g,r[1]+' · '+r[2]);
+      el('text',{x:496,y:y+25,'font-size':12,class:'t-sw'},g,r[3]);
+    });
+    el('text',{x:496,y:198,'font-size':11,class:'mut'},g,'← 우리 코드 (rule_ls.py)');
+  })();
+  /* 그림 2 */
+  (function(){
+    const g=document.getElementById('sched'); const X=t=>150+t*45;
+    const bar=(t0,t1,y,cls,label)=>{el('rect',{x:X(t0),y,width:X(t1)-X(t0),height:26,rx:2,class:cls},g);el('text',{x:(X(t0)+X(t1))/2,y:y+18,'text-anchor':'middle','font-size':12},g,label);};
+    el('text',{x:14,y:30,'font-size':12.5,'font-weight':600},g,'non-delay');
+    el('text',{x:14,y:46,'font-size':11,class:'mut'},g,'비면 바로 시작');
+    bar(0,6,14,'b-main','A (긴 작업, t=0 도착)'); bar(6,7,14,'b-ld','B');
+    el('line',{x1:X(1),y1:52,x2:X(6),y2:52,class:'wait'},g);
+    el('text',{x:X(7)+10,y:30,'font-size':12,class:'t-warn'},g,'C_A + C_B = 6 + 7 = 13');
+    el('text',{x:X(1),y:66,'font-size':11,class:'t-warn'},g,'B 는 t=1 도착, t=6 까지 기다림');
+    el('text',{x:14,y:110,'font-size':12.5,'font-weight':600,class:'t-sw'},g,'일부러 기다림');
+    el('text',{x:14,y:126,'font-size':11,class:'mut'},g,'B 를 먼저');
+    el('rect',{x:X(0),y:94,width:X(1)-X(0),height:26,class:'b-idle'},g);
+    bar(1,2,94,'b-ld','B'); bar(2,8,94,'b-main','A');
+    el('text',{x:X(8)+10,y:111,'font-size':12,class:'t-sw'},g,'C_B + C_A = 2 + 8 = 10');
+    for(let t=0;t<=8;t+=1){el('text',{x:X(t),y:160,'text-anchor':'middle','font-size':10.5,class:'mut'},g,t);}
+  })();
+  /* 그림 3 */
+  (function(){
+    const g=document.getElementById('land');
+    el('path',{d:'M20,50 C80,50 120,140 170,140 C220,140 230,66 262,66 C294,66 320,178 362,178 C404,178 430,86 472,86 C514,86 560,158 602,158 C644,158 690,74 740,74',style:'fill:none;stroke:var(--fg);stroke-width:1.8'},g);
+    el('circle',{cx:40,cy:53,r:5,style:'fill:var(--ink)'},g); el('text',{x:30,y:40,'font-size':11.5,class:'t-ink'},g,'시작 (구성형 해)');
+    el('path',{d:'M48,58 C90,70 120,128 160,136',class:'arrow-sw','marker-end':'url(#am)'},g);
+    el('text',{x:70,y:118,'font-size':11.5,class:'t-sw'},g,'지역탐색');
+    el('circle',{cx:170,cy:140,r:5,style:'fill:var(--muted)'},g); el('text',{x:140,y:162,'font-size':11.5,class:'mut'},g,'지역 최적');
+    el('path',{d:'M176,134 C220,40 280,40 300,112',style:'fill:none;stroke:var(--warn);stroke-width:1.6;stroke-dasharray:5 3','marker-end':'url(#aw)'},g);
+    el('text',{x:196,y:30,'font-size':11.5,class:'t-warn'},g,'흔들기 (몇 수 무작위)');
+    el('path',{d:'M304,120 C318,150 334,170 352,176',class:'arrow-sw','marker-end':'url(#am)'},g);
+    el('circle',{cx:362,cy:178,r:5,style:'fill:var(--swap)'},g); el('text',{x:330,y:200,'font-size':11.5,class:'t-sw'},g,'다시 내려감 → 더 좋으면 옮김');
+    el('circle',{cx:602,cy:158,r:4,style:'fill:var(--muted)'},g); el('text',{x:572,y:180,'font-size':11,class:'mut'},g,'다른 지역 최적');
+    el('text',{x:640,y:200,'font-size':11,class:'mut'},g,'해 공간 →');
+    el('text',{x:560,y:22,'font-size':11,class:'mut'},g,'↓ 아래일수록 좋음 (목적값 작음)');
+  })();
+})();
+</script>
+<script>
+window.MathJax = {tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']],tags:'none'},svg:{fontCache:'global'},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js"></script>
+</body>
+</html>

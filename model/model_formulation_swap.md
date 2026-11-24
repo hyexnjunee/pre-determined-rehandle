@@ -1,6 +1,7 @@
 # 보완 ver: 본 작업 순서 교환 (2026-11-06)
 
 노트북: `model/Reha_Crane_predetermined_swap.ipynb` (원본 `Reha_Crane_predetermined.ipynb` 는 그대로)
+그림 정리 (원본 vs 보완 ver, K 에 따른 쌍 · 제약): `docs/model_formulation_swap.html`
 웹: "협업 MIP · 순서 교환 (보완 ver)" (`coop_swap`), "롤링 · 협업 MIP · 순서 교환 (보완 ver)" (`rolling_coop_swap`)
 실험: `run_rolling.py --swap [--swap-window K] [--swap-fixed-ld] [--swap-fixed-ds]` → `full_swap` · `full_swaponly` · `roll_swap`
 기본 (2026-11-06 (2)): **어떤 유형도 고정하지 않음** (적하끼리도 K칸 안이면 교환), 적하 AGV 정보 60분 전 (`LD_LOOKAHEAD = 3600`)
@@ -20,8 +21,8 @@
 
 | | 원본 | 보완 ver |
 |---|---|---|
-| 파라미터 | – | `SWAP_WINDOW = K` (기본 2), `SWAP_FIXED_TYPES = F` (기본 `()` = 고정 없음, 적하끼리 고정은 `("LD",)`) |
-| 집합 | 고정 쌍 = 연속 본 작업 | $\pi(i)$ = 원래 위치. $S$ = 같은 크레인, $1 \le \pi(j)-\pi(i) \le K$, 둘 다 $F$ 는 아닌 쌍 (바꿀 수 있음). $P^{fix}$ = 같은 크레인, $\pi(i) < \pi(j) \le \pi(i)+2K+1$, $S$ 가 아닌 쌍 |
+| 파라미터 | – | `SWAP_WINDOW = K` (기본 2), `SWAP_FIXED_TYPES = F` (기본 `()` = 고정 없음, 적하끼리 고정은 `("LD",)`), `SWAP_LOCKED = L` (롤링용, 기본 `()`) |
+| 집합 | 고정 쌍 = 연속 본 작업 | $\pi(i)$ = 원래 위치. $S$ = 같은 크레인, $1 \le \pi(j)-\pi(i) \le K$, 둘 다 $F$ 는 아니고 어느 쪽도 $L$ 이 아닌 쌍 (바꿀 수 있음). $P^{fix}$ = 같은 크레인, $\pi(i) < \pi(j) \le \pi(i)+2K+1$, $S$ 가 아닌 쌍 |
 | 변수 | $x_{rv}, y_{ij}, z_{ij}, s_i, C_{max}$ | + $w_{ij} \in \{0,1\}$, $(i,j) \in S$: 원래 앞인 $i$ 가 실제로도 먼저면 1 (코드 이름 `sw`) |
 | (5) | $s_i + p_i + t_{ij} \le s_j$, 연속 쌍 | (5a) $s_i + p_i + t_{ij} \le s_j$, $(i,j) \in P^{fix}$ <br> (5b) $s_i + p_i + t_{ij} \le s_j + M(1-w_{ij})$, $s_j + p_j + t_{ji} \le s_i + M w_{ij}$, $(i,j) \in S$ |
 | (11') `HOME_RH_FIXED` | 원래 크레인의 rehandle 은 predetermined **직전 본 작업 $q$** 뒤 | **실제 순서에서** $j(r)$ 앞에 오는 본 작업 $m$ 전부 뒤: $s_m + p_m + t_{mr} \le s_r + M(1-x_{r,h(r)}) + M(1-\beta_{mj})$, $\beta_{mj}$ = $m$ 이 $j$ 앞이면 1 (고정 쌍이면 상수, 바꿀 수 있으면 $w$ 또는 $1-w$). 거리 $\le 2K+1$ 안만 |
@@ -43,6 +44,10 @@
   비교군 → 교환만 → 협업 → 협업 + 교환 으로 효과를 나눠 볼 수 있다
 - **롤링판** `rolling_coop_swap`: 재계획마다 공개된 작업 안에서 K칸 교환. 재계획마다 다시 바꾸므로 **누적 이동은 K 보다 클 수 있다**
   → 최종 검사는 "고정 유형끼리 원래 순서" 만 확인하고 (기본은 고정 없음), 최종 순서에서 뒤바뀐 쌍 수 · 그중 적하끼리 · 최대 이동 칸 수를 기록
+- **롤링에서 순서 고정 (`SWAP_LOCKED`, 2026-11-06 (3))**: 원래 크레인이 $j$ 의 rehandle 을 시작(확정)했으면 그 크레인의 다음 본 작업은 $j$ 여야 한다
+  ((11′): 원래 크레인의 rehandle 은 실제 순서에서 $j$ 앞의 본 작업 전부 뒤). 예전에는 다음 재계획이 이미 끝난 rehandle 을 모른 채 다른 작업을 $j$ 앞으로 바꿔 넣어
+  결과는 나오지만 최종 검사에서 `HOME_RH_FIXED` 실패 → 상태 **ERROR** 였다 (실데이터 real2026 L2_01 3시간 등).
+  이제 롤링이 그런 $j$ 를 부분 문제의 맨 앞에 두고 `SWAP_LOCKED` 로 교환을 막는다 (지표 `swap_locks` = 고정한 횟수). 정적 보완 ver 는 그대로
 - 독립 검사 `rules.verify(..., swap={"fixed": F, "window": K})`: 본 작업이 같은 집합인지, 고정 유형끼리 뒤바뀌지 않았는지,
   뒤바뀐 쌍의 원래 거리 ≤ K 인지, `HOME_RH_FIXED` 를 실제 순서의 직전 작업 기준으로 검사
 - 실험: `python experiments/run_rolling.py --set real2026_3h --mip-only --swap --swap-window 2 ...` (적하끼리 고정 비교는 `--swap-fixed-ld` 를 붙여 한 번 더)
