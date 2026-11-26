@@ -19,7 +19,7 @@
   - 크레인 상태: 마지막으로 확정한 작업이 끝나는 시각(ready)과 그 위치에서 출발
   - 이미 확정된 rehandle 이 아직 진행 중이면, 그 본 작업은 rehandle 이 끝난 뒤에만 시작 (release 로 반영)
 
-한 시점의 계획은 안쪽 방법(창 규칙 v2 · 협업 MIP · 지원 없음 · 비교군 MIP)으로 푼다. 계획에는 상대 크레인의 진행 중 작업이
+한 시점의 계획은 안쪽 방법(협업 MIP · 규칙 기반 지역탐색 · 고정 순서(협업 없음) · 비교군 MIP)으로 푼다. 계획에는 상대 크레인의 진행 중 작업이
 크레인 위치 · 비는 시각으로만 들어간다(근사). 대신 확정된 작업은 '실행' 단계에서 계획 순서대로 수행하며
 상대 크레인과의 간섭(ETD)이 있으면 그만큼 늦춘다 → 최종 스케줄은 항상 노트북 제약을 지킨다(끝에서 다시 검사).
 
@@ -231,12 +231,12 @@ class RollingMethod(Method):
             return max(t, executed[last] + tasks[last].duration), tasks[last].d
 
         # 시간 관리: 전체 제한(total) 안에서 재계획 1회 제한을 남은 시간에 맞춰 줄이고,
-        # 다 쓰면 남은 재계획은 빠른 방법(창 규칙 v2 1초, 안 되면 지원 없는 디코더)으로 마무리한다
+        # 다 쓰면 남은 재계획은 빠른 방법(MIP 안쪽이면 규칙 기반 지역탐색 1초, 안 되면 지원 없는 디코더)으로 마무리한다
         tl_user = float(options.get("time_limit", inner_opt.get("time_limit", 30)) or 30)
         fast = None
-        if split and self.inner.key != "window_rule_v2":   # 비교군(split=False)은 같은 MIP 1초 → 안 되면 지원 없는 디코더
-            from .window_rule import WindowRuleV2
-            fast = WindowRuleV2()
+        if split and self.mip:   # 비교군(split=False)은 같은 MIP 1초 · 규칙 LS 안쪽은 그대로 1초 → 안 되면 지원 없는 디코더
+            from .rule_ls import RuleLocalSearch, RuleLocalSearchSwap
+            fast = RuleLocalSearchSwap() if self.swap else RuleLocalSearch()
         n_fast, n_trunc, log_every = 0, 0, max(1, len(epochs) // 40)
 
         def plan_once(ei, t, t_next, freeze_now=0):
@@ -485,7 +485,7 @@ class RollingMethod(Method):
                          + f" · 투입당 작업 평균 {sum(added) / max(1, len(added)):.1f}개.")
         if n_fast:
             res.notes.append(f"⚠ 전체 제한 {total:.0f}s 를 다 써서 마지막 재계획 {n_fast}번은 빠른 규칙"
-                             f"({'창 규칙 v2 1초' if fast else '1초 제한'})으로 마무리했습니다.")
+                             f"({'규칙 기반 지역탐색 1초' if fast else '1초 제한'})으로 마무리했습니다.")
         if plan_max:
             res.notes.append(f"계획 범위: 재계획마다 크레인별 앞 {plan_max}개까지 (잘린 재계획 {n_trunc}번 — 확정이 나오는 동안 같은 시점에서 이어서 계획).")
         res.notes.append(f"롤링 호라이즌: 재계획 {n_solves}회 (안쪽 방법 {self.inner.label}), AGV 정보 {H / 60:.0f}분 전 공개, "
@@ -511,7 +511,7 @@ class RollingMethod(Method):
 
 def _fallback_plan(sub: Instance, H: float, name: str, split: bool = True):
     """지원 없이(rehandle 은 원래 크레인) 노트북 제약대로 시각만 계산. [(start, task, crane, kind)]"""
-    from .window_rule import decode as wdecode
+    from .decoder import decode as wdecode
     tasks, seqs, prec = tasks_of(sub, split, True, H if split else None)
     if not tasks:
         return []
@@ -521,8 +521,13 @@ def _fallback_plan(sub: Instance, H: float, name: str, split: bool = True):
     return [(starts[k], k, c, "RH" if tasks[k].type == "RH" else "main") for c, seq in seqs.items() for k in seq]
 
 
+# 고정 순서 · 협업 없음 = 규칙 기반 지역탐색에서 지원 · 탐색을 모두 끈 것
+NOHELP_FIXED = {"allow_assist": False, "help_go": False, "help_ld": False, "ils_rounds": 0,
+                "candidates": 1, "max_slots": 1, "tie_early": False, "rollout": True}
+
+
 def rolling_methods(methods: list[Method]) -> list[Method]:
-    """레지스트리용: 롤링 · 비교군 MIP / 롤링 · 창 규칙 v2 / 롤링 · 지원 없음 / 롤링 · 협업 MIP."""
+    """레지스트리용 (2026-11-26 정리): 롤링 · 비교군 MIP / 고정 순서 · 협업 없음 / 협업 MIP (+ 교환) / 규칙 LS (+ 교환)."""
     by = {m.key: m for m in methods}
     out = []
     if "baseline" in by:
@@ -530,14 +535,14 @@ def rolling_methods(methods: list[Method]) -> list[Method]:
             "rolling_baseline", "롤링 · 비교군 MIP", "롤링 비교군", by["baseline"],
             description="같은 정보 조건(AGV H분 전 · 외부트럭 도착 시)에서 현재 운영(지원 없음, rehandle 은 본 작업 안)을 "
                         "비교군 MIP 로 다시 계획 · 실데이터 구간이면 실제 기록과 비교"))
-    if "window_rule_v2" in by:
+    if "rule_ls" in by:
+        # 기준: 정해진 순서 그대로 · 협업 없음 (rehandle 은 원래 크레인이 본 작업 바로 앞에서). 탐색 없이 디코더가 시각만 계산
+        # = 규칙 기반 지역탐색의 초기해. 키는 예전 실험 결과와 맞추려고 rolling_nohelp 그대로
         out.append(RollingMethod(
-            "rolling_window_v2", "롤링 · Window–Slack ver2", "롤링 v2", by["window_rule_v2"],
-            description="정보가 들어올 때마다 Window–Slack ver2 로 다시 계획 (AGV H분 전 · 외부트럭 도착 시 공개)"))
-        out.append(RollingMethod(
-            "rolling_nohelp", "롤링 · 지원 없음", "롤링 지원X", by["window_rule_v2"],
-            inner_fixed={"help_go": False, "help_ld": False, "gap_search": False, "recheck": False},
-            description="같은 롤링 설정에서 반대편 크레인 지원을 끈 비교군 (rehandle 은 원래 크레인이)"))
+            "rolling_nohelp", "롤링 · 고정 순서 · 협업 없음", "롤링 고정 순서", by["rule_ls"],
+            inner_fixed=NOHELP_FIXED,
+            description="정해진 순서 그대로, 반대편 크레인 지원 · 순서 교환 없이 시각만 계산하는 기준 "
+                        "(규칙 기반 지역탐색의 초기해와 같음)"))
     if "coop" in by:
         out.append(RollingMethod(
             "rolling_coop", "롤링 · 협업 MIP", "롤링 MIP", by["coop"],

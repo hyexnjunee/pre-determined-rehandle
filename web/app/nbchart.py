@@ -21,10 +21,7 @@ from . import nbrunner as nb
 
 _CACHE: dict[str, str] = {}
 EN_TITLE = {
-    "window_rule": "Heuristic: Window-Slack Assist Rule",
-    "window_rule_v2": "Heuristic: Window-Slack Assist Rule ver2 (gap search + recheck)",
-    "rolling_window_v2": "Rolling horizon: Window-Slack ver2 (AGV info H min ahead, ET at arrival)",
-    "rolling_nohelp": "Rolling horizon: no assist",
+    "rolling_nohelp": "Rolling horizon: fixed order, no cooperation",
     "rolling_coop": "Rolling horizon: cooperative MIP re-solved at each information event",
     "rolling_baseline": "Rolling horizon: baseline MIP (no assist, rehandle in process time)",
     "rolling_coop_swap": "Rolling horizon: cooperative MIP + limited swap (revised ver)",

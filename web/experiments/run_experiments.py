@@ -18,8 +18,9 @@ report.md (표), instances/ (재현용 인스턴스 JSON) 를 남긴다.
   python experiments/run_experiments.py --groups real --candidates ../analysis/instance_candidates/candidates.csv
   python experiments/run_experiments.py --groups grid --preset ld --sc-gaps 584,400,300 --lc-gaps 739 --ld-lookahead 30
 
-방법 이름 (--methods): baseline coop window_rule window_rule_v2 window_nohelp
-  window_nohelp = 창 규칙에서 지원만 끈 것 (같은 디코더의 무지원 스케줄, 지원 효과의 기준)
+방법 이름 (--methods): baseline coop rule_ls nohelp
+  nohelp = 고정 순서 · 협업 없음 (정해진 순서 그대로 디코더가 시각만 계산, 협업 효과의 기준 = 규칙 LS 의 초기해)
+  2026-11-26: Window–Slack 규칙(window_rule · window_rule_v2 · window_nohelp) 삭제
   grid 묶음은 2시간 인스턴스라 MIP 가 오래 걸려 기본으로 빼고, --mip 이면 baseline · coop 도 돌린다.
 
 비교 지표
@@ -49,8 +50,9 @@ sys.path.insert(0, WEB)
 from app import generator                       # noqa: E402
 from app.schema import Params                   # noqa: E402
 from app.registry import build_registry, default_notebook_dir   # noqa: E402
+from app.methods.rolling import NOHELP_FIXED                    # noqa: E402
 
-ALL_METHODS = ["baseline", "coop", "window_rule", "window_rule_v2", "window_nohelp"]
+ALL_METHODS = ["baseline", "coop", "rule_ls", "nohelp"]
 MIP = {"baseline", "coop"}
 
 
@@ -109,19 +111,17 @@ def run_method(reg, key, inst, a):
     opt = {"objective": a.objective, "draw_notebook_figure": False}
     if key in MIP:
         opt.update(time_limit=a.mip_time, threads=a.threads, mip_gap=0.0)
-    if key in ("coop", "window_rule", "window_rule_v2", "window_nohelp"):
+    if key in ("coop", "rule_ls", "nohelp"):
         opt["rh_after_arrival"] = not a.rh_before_arrival
-    if key in ("coop", "window_rule", "window_rule_v2", "window_nohelp", "assist_lonrem"):
+    if key in ("coop", "rule_ls", "nohelp"):
         # 기본: 적하 rehandle 은 AGV 도착 60분 전부터 가능 (--ld-lookahead H, 끄기는 --no-ld-lookahead)
         if a.no_ld_lookahead:
             opt["ld_known"] = False
         else:
             opt.update(ld_known=True, ld_lookahead_min=a.ld_lookahead)
-    if key == "window_nohelp":
-        opt.update(help_go=False, help_ld=False)
-    if key in ("window_rule", "window_rule_v2") and a.guard:
-        opt["objective_guard"] = True
-    m = reg["window_rule" if key == "window_nohelp" else key]
+    if key == "nohelp":
+        opt.update(NOHELP_FIXED)                         # 규칙 LS 에서 지원 · 탐색을 끔 = 고정 순서 · 협업 없음
+    m = reg["rule_ls" if key == "nohelp" else key]
     t = time.time()
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         r = m.solve(inst, opt)
@@ -163,7 +163,6 @@ def main():
                     help="LD_LOOKAHEAD 끄기 (적하 rehandle 도 RH_AFTER_ARRIVAL 을 따름)")
     ap.add_argument("--preset", default="real", choices=["real", "ld", "queue"],
                     help="grid 묶음의 기본값: real 보정값 / ld 적하 rehandle 실험값 / queue 대기열 (간격은 --sc-gaps --lc-gaps 로 덮어씀)")
-    ap.add_argument("--guard", action="store_true", help="창 규칙 목적값 보호 켜기")
     ap.add_argument("--notebooks", default=default_notebook_dir(WEB))
     ap.add_argument("--realdata", default=os.path.join(WEB, "..", "data"))
     ap.add_argument("--realcache", default=os.path.join(WEB, "data", "realcache"))
@@ -186,9 +185,9 @@ def main():
         if a.methods:
             methods = strs(a.methods)
         elif g == "grid" and not a.mip:
-            methods = ["window_rule", "window_rule_v2", "window_nohelp"]
+            methods = ["rule_ls", "nohelp"]
         else:
-            methods = ["baseline", "coop", "window_rule", "window_rule_v2", "window_nohelp"]
+            methods = ["baseline", "coop", "rule_ls", "nohelp"]
         bad = [m for m in methods if m not in ALL_METHODS]
         if bad:
             sys.exit(f"알 수 없는 방법: {bad}")
@@ -199,7 +198,7 @@ def main():
             res = {m: run_method(reg, m, inst, a) for m in methods}
             for m, r in res.items():
                 row = {"instance": iid, **info, "jobs": inst.num_jobs(), "rh": inst.num_rehandles(), **r}
-                nh, bs, cp = res.get("window_nohelp"), res.get("baseline"), res.get("coop")
+                nh, bs, cp = res.get("nohelp"), res.get("baseline"), res.get("coop")
                 row["gain_vs_nohelp"] = pct(nh and nh["objective"], r["objective"]) if nh else None
                 row["gain_vs_base"] = (pct(bs["objective"], r["objective"])
                                        if bs and bs["status"] == "OPTIMAL" else None)
@@ -261,7 +260,7 @@ def report(summary, a):
     f = lambda v, d=1: "–" if v is None else f"{v:.{d}f}"
     lines = [f"# 비교 실험 결과 ({datetime.now():%Y-%m-%d %H:%M})", "",
              f"목적함수 `{a.objective}` · RH_AFTER_ARRIVAL={not a.rh_before_arrival} · LD_LOOKAHEAD={'끔' if a.no_ld_lookahead else f'{a.ld_lookahead:g}분'}"
-             f" · 창 규칙 목적값 보호={a.guard} · MIP 제한 {a.mip_time:g} s", "",
+             f" · MIP 제한 {a.mip_time:g} s", "",
              "| 묶음 | 조건 | 방법 | n | 무지원 대비 % | 비교군 MIP 대비 % | 협업 MIP 대비 RPD % (n) | 지원 RH / RH | 겹침 s | 기다림 s | 시간 s |",
              "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for s in summary:

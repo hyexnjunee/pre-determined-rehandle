@@ -261,6 +261,22 @@ def _profile_arrivals(n: int, weights: list[float], T: float, rng) -> list[float
 
 
 SETS = {
+    # 지금 실험 세트 (2026-11-26): 작업 레코드(analysis/job_records)에서 만든 실데이터. 웹 '실험 세트' 맨 앞 탭.
+    # 동원 파생물이라 GitHub 에 없음 → Mac 에서 web/experiments/make_record_sets.py all → 서버로 rsync (SERVER.md 8절)
+    "exp2026_3h": {
+        "title": "지금 실험 · 작업 레코드 3시간 (exp2026)",
+        "note": "바쁜 달 2026-07 ~ 09 에서 고른 51구간 (L1 적하 밀림 + LC 여유 · L2 적하 리핸들 집중 · L3 둘 다 바쁨 · L4 평상시 · R 무작위) "
+                "+ 한가한 달 2026-04 ~ 05 대조 Q 12구간. 작업 레코드 기준: AGV 준비 = 실제 도착, 트럭 = 요청, "
+                "작업마다 q · a · r · a_known 저장 (S0 · S1 · S2). 실제 기록 대비 = Σ(c − a), 논문 지표 Σ(c − q) 도 meta 에.",
+        "specs": None, "files_only": True, "T": 3 * 3600.0, "tag": "exp3h", "current": True,
+        "experiments": "E1 정적 S0 (A0 · A · B · C · D) · E2 롤링 S1 · S2 · E3 크기별 측정",
+    },
+    "exp2026_5h": {
+        "title": "지금 실험 · 작업 레코드 5시간 (exp2026)",
+        "note": "exp2026_3h 와 같은 구간의 앞뒤를 1시간씩 넓힌 5시간 인스턴스 (롤링에서 구간 길이 효과를 짝으로 비교).",
+        "specs": None, "files_only": True, "T": 5 * 3600.0, "tag": "exp5h", "current": True,
+        "experiments": "E2 롤링 S1 · S2 (3시간과 짝)",
+    },
     "rolling5h": {
         "title": "롤링 실험 세트 (5시간)",
         "note": "트럭 도착이 5시간에 고르게 퍼진 인스턴스. 균형 27개(SC·LC 부하 0.5/0.7/0.9 격자 × 시드 3) + 극단 16개(8가지 × 시드 2). "
@@ -420,10 +436,11 @@ def load_set(set_name: str, data_dir: str | None = None) -> dict:
         for r in d["rows"]:
             with open(os.path.join(folder, r["id"] + ".json"), encoding="utf-8") as f:
                 insts[r["id"]] = _I.from_dict(json.load(f))
-        return {**d, "source": folder, "instances": insts}
+        return {**d, **_show(set_name), "source": folder, "instances": insts}
     if SETS[set_name].get("files_only"):
-        return {"set": set_name, "title": SETS[set_name]["title"],
-                "note": SETS[set_name]["note"] + " ⚠ 이 컴퓨터에는 인스턴스 파일이 없습니다 (Mac 에서 make_real_sets.py → rsync, SERVER.md 8절).",
+        how = "make_record_sets.py all" if set_name.startswith("exp2026") else "make_real_sets.py"
+        return {"set": set_name, **_show(set_name),
+                "note": SETS[set_name]["note"] + f" ⚠ 이 컴퓨터에는 인스턴스 파일이 없습니다 (Mac 에서 {how} → rsync, SERVER.md 8절).",
                 "rows": [], "source": "파일 없음", "instances": {}, "files_only": True}
     rows, insts = [], {}
     for spec, inst in build_set(set_name):
@@ -431,5 +448,11 @@ def load_set(set_name: str, data_dir: str | None = None) -> dict:
         rows.append({"id": inst.id, "key": spec["key"], "name": inst.name, "group": spec["group"],
                      "label": spec["label"], "desc": spec["desc"], "seed": spec["seed"],
                      "rho_target": [spec["rho_sc"], spec["rho_lc"]], "jobs": inst.num_jobs(), **stats(inst)})
-    return {"set": set_name, "title": SETS[set_name]["title"], "note": SETS[set_name]["note"],
-            "rows": rows, "source": "정의에서 바로 생성", "instances": insts}
+    return {"set": set_name, **_show(set_name), "rows": rows, "source": "정의에서 바로 생성", "instances": insts}
+
+
+def _show(set_name: str) -> dict:
+    """화면에 보일 세트 정보: 제목 · 설명 · 지금 실험 여부 · 실험 이름."""
+    s = SETS[set_name]
+    return {"title": s["title"], "note": s["note"], "current": bool(s.get("current")),
+            "experiments": s.get("experiments", ""), "real": bool(s.get("files_only"))}

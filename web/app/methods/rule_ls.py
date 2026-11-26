@@ -14,6 +14,9 @@
   - 원래 크레인의 rehandle 은 그 본 작업 바로 앞에 붙어 다닌다 (11′ HOME_RH_FIXED 를 목록 모양으로 만족)
   - 반대편 크레인은 위 rehandle 부터 차례로 맡는다 (r1, r2, … 앞부분, 성질 P5 접두 규칙)
 
+초기해: 정해진 순서 그대로 · 협업 없음 (rehandle 은 원래 크레인이 본 작업 바로 앞에서). 시각은 디코더가 계산.
+  (2026-11-26: Window–Slack v2 해를 두 번째 시작점으로 쓰던 것 삭제 — 방법 하나로만 결과를 설명하도록)
+
 한 번 반복:
   1. 현재 스케줄에서 후보 이동마다 점수 = 이득 − 비용 을 O(n) 로 어림한다 (지연 전파 공식, 성질 P2)
        이득 = 당겨지는 시간 × 그 뒤로 이어지는 '크레인 때문에 기다리는' 트럭 수
@@ -27,8 +30,6 @@
 
 from __future__ import annotations
 
-import contextlib
-import io
 import random
 import time
 from collections import Counter
@@ -37,7 +38,7 @@ from ..schema import validate
 from .. import nbrunner
 from .base import Method, ScheduleEntry
 from .rules import EPS, tasks_of, verify, objective, first_start
-from .window_rule import decode
+from .decoder import decode
 
 
 OTHER = {"SC": "LC", "LC": "SC"}
@@ -249,11 +250,18 @@ class _Search:
         return a not in s["locked"] and b not in s["locked"]
 
     def _block(self, seq, k):
-        """seq[k] 본 작업과 그 바로 앞에 붙은 원래 크레인 rehandle 들의 구간 [lo, k]."""
-        j, lo = seq[k], k
-        while lo > 0 and self.tasks[seq[lo - 1]].type == "RH" and self.tasks[seq[lo - 1]].parent == j:
-            lo -= 1
-        return lo
+        """seq[k] 본 작업 j 의 원래 크레인 rehandle: 바로 앞 본 작업 다음부터 k 앞까지에서 찾는다.
+        반환 (lo, own) = 그중 가장 앞 위치, 순서대로의 목록.
+        2026-11-26 수정: 사이에 반대편 지원 rehandle 이 끼어 있어도 모두 찾는다. 예전에는 j 바로 앞에 붙은 것만 보아서
+        교환 뒤 떨어져 남은 rehandle 이 새 직전 본 작업보다 앞에 남아 HOME_RH_FIXED 위반이 났다 (real2026_L2_03)."""
+        j, lo, own = seq[k], k, []
+        i = k - 1
+        while i >= 0 and self.tasks[seq[i]].type == "RH":
+            if self.tasks[seq[i]].parent == j:
+                lo = i
+                own.append(seq[i])
+            i -= 1
+        return lo, own[::-1]
 
     def _swap_moves(self):
         """본 작업 b 를 (자기 rehandle 과 함께) 앞으로 1~K 칸 옮기기. 1칸 = 이웃 교환.
@@ -266,7 +274,8 @@ class _Search:
             for ib in range(1, len(mains)):
                 kb = mains[ib]
                 b = seq[kb]
-                lb = self._block(seq, kb)
+                _, own_b = self._block(seq, kb)
+                moved = set(own_b) | {b}
                 for step in range(1, K + 1):
                     ia = ib - step
                     if ia < 0:
@@ -274,8 +283,9 @@ class _Search:
                     a = seq[mains[ia]]
                     if not self.swappable(a, b):
                         break                              # 더 앞으로는 a 를 지나야 하므로 그만
-                    la = self._block(seq, mains[ia])
-                    new = seq[:la] + seq[lb:kb + 1] + seq[la:lb] + seq[kb + 1:]
+                    la, _ = self._block(seq, mains[ia])
+                    # b 와 b 의 rehandle 을 a 묶음 앞으로, 나머지(a 묶음 · 사이 작업 · 끼어 있던 지원 rehandle)는 순서 그대로 뒤로
+                    new = seq[:la] + own_b + [b] + [t for t in seq[la:kb + 1] if t not in moved] + seq[kb + 1:]
                     out.append((self._swap_score(c, seq, new, la, kb), ("swap", c, a, b, new)))
         return out
 
@@ -358,8 +368,6 @@ class RuleLocalSearch(Method):
         "ils_rounds": {"type": "number", "default": 30, "label": "지역 최적에서 흔들고 다시 찾기 횟수 (0 = 안 함, 시간 제한 안에서)"},
         "tie_early": {"type": "checkbox", "default": True,
                       "label": "목적값이 같으면 작업을 일찍 끝내는 해 (롤링 근시안 완화)"},
-        "init_v2": {"type": "checkbox", "default": True,
-                    "label": "Window–Slack v2 해도 시작점으로 (무지원과 v2 중 좋은 쪽에서 시작)"},
         "rollout": {"type": "checkbox", "default": True,
                     "label": "간섭 순서를 끝까지 계산해 보고 결정 (끄면 빠른 탐욕 디코더)"},
         "draw_notebook_figure": {"type": "checkbox", "default": True, "label": "노트북 원본 차트 그리기"},
@@ -426,20 +434,6 @@ class RuleLocalSearch(Method):
                 hist.append((tag, best[3][0], round(best[4], 1), round(val, 1)))
             return seqs, val, st, it
 
-        starts_ = [("무지원", seqs0, val0, st0)]
-        if allow and bool(options.get("init_v2", True)) and types:
-            # 시작점 후보 2: Window–Slack v2 해 (같은 디코더 · 같은 조건). 두 시작점에서 각각 내려가 좋은 쪽을 고른다
-            from .window_rule import WindowRuleV2
-            o2 = {**options, "time_limit": max(.05, limit * .1), "draw_notebook_figure": False,
-                  "help_go": "GO" in types, "help_ld": "LD" in types}
-            with contextlib.redirect_stdout(io.StringIO()):
-                r2 = WindowRuleV2().solve(inst, o2)
-            if r2.feasible:
-                s_v2 = {c: [e.task for e in sorted(r2.schedule, key=lambda e: (e.start, e.end)) if e.crane == c] for c in ("SC", "LC")}
-                v_v2, st_v2 = S.evaluate(s_v2)
-                if v_v2 is not None and s_v2 != seqs0:
-                    starts_.append(("v2", s_v2, v_v2, st_v2))
-
         def descend(sq, v, st_, tag):
             if swap_cfg is not None and allow:
                 # 1단계: 지원만 (협업 MIP 와 같은 공간) → 2단계: 교환까지. 1단계 해도 2단계 공간 안이라 나빠지지 않음
@@ -451,13 +445,9 @@ class RuleLocalSearch(Method):
                 sq, v, st_, _ = local_search(sq, v, st_, tag)
             return sq, v, st_
 
-        best, start_from, val_start = None, "무지원", val0
-        for lab_, sq, v, st_ in sorted(starts_, key=lambda x: x[2]):       # 좋은 시작점부터
-            if best is not None and timeout():
-                break
-            sq, v, st_ = descend(sq, v, st_, lab_)
-            if best is None or v < best[0] - 1e-6:
-                best, start_from, val_start = (v, sq, st_), lab_, starts_[[x[0] for x in starts_].index(lab_)][2]
+        # 초기해 = 정해진 순서 · 협업 없음 (seqs0) 하나에서 내려간다
+        sq, v, st_ = descend(seqs0, val0, st0, "고정 순서")
+        best = (v, sq, st_)
         n_round = 0
         while n_round < rounds and not timeout():
             n_round += 1
@@ -478,8 +468,7 @@ class RuleLocalSearch(Method):
                 best = (v3, s3, st3)
         val, seqs, st = best
 
-        val0 = objective(inst, tasks, starts_[0][3], name)                 # 동점 처리 항을 뺀 실제 목적값
-        val_start = objective(inst, tasks, next(x[3] for x in starts_ if x[0] == start_from), name)
+        val0 = objective(inst, tasks, st0, name)                           # 동점 처리 항을 뺀 실제 목적값 (= 초기해)
         verify_cfg = None if swap_cfg is None else {"fixed": tuple(swap_cfg["fixed"]), "window": swap_cfg["K"]}
         errors = verify(inst, tasks, seqs, prec, st, True, verify_cfg)
         res.wall_time = res.solve_time = time.perf_counter() - t0
@@ -512,12 +501,12 @@ class RuleLocalSearch(Method):
             n_rehandles=inst.num_rehandles(), constraint_verified=True,
             comparison_reference="coop_swap" if self.swap else "coop",
             rh_after_arrival=rh_arr, ld_lookahead=ld_h, home_rh_fixed=True,
-            allow_assist=allow, no_help_objective=round(val0, 4), start_from=start_from, start_objective=round(val_start, 4),
+            allow_assist=allow, no_help_objective=round(val0, 4), start_from="고정 순서 · 협업 없음",
             ls_moves=dict(moves), ls_iterations=sum(moves.values()), ils_rounds=n_round,
             candidate_evaluations=S.evals, n_swaps=inv, n_swaps_ld=inv_ld,
             **({"swap_window": swap_cfg["K"], "swap_fixed_types": list(swap_cfg["fixed"])} if swap_cfg else {}))
         lab = {"assist": "넘기기", "unassist": "되돌리기", "swap": "순서 교환"}
-        res.notes.append(f"시작점 {start_from} {val_start:.1f} (무지원 {val0:.1f}) → {res.objective:.1f} (무지원 대비 {100 * (val0 - res.objective) / val0 if val0 else 0:.1f} % 감소). "
+        res.notes.append(f"초기해(고정 순서 · 협업 없음) {val0:.1f} → {res.objective:.1f} ({100 * (val0 - res.objective) / val0 if val0 else 0:.1f} % 감소). "
                          f"둔 수 {sum(moves.values())}개 (" + ", ".join(f"{lab[k]} {v}" for k, v in moves.items()) + f"), "
                          f"정확 계산 {S.evals}번, 흔들기 {n_round}번.")
         if swap_cfg:

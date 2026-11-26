@@ -134,7 +134,17 @@
   .ctag.bal{background:#e8f0ff;color:#1d4ed8} .ctag.ext{background:#fff1e6;color:#c2410c}
   .ctag.big{background:#f3e8ff;color:#7e22ce} .ctag.peak{background:#e7f6ef;color:#0b7a55}
   .ctag.ldshare{background:#e0f2fe;color:#0369a1} .ctag.ldrh{background:#fef3c7;color:#a16207} .ctag.vessel{background:#fce7f3;color:#be185d}
-  .set-tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .set-tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center}
+  .set-tabs .lab{font-size:11px;font-weight:700;color:#667;margin-right:2px}
+  .set-tabs button.cur{border-color:#16a34a}
+  .set-tabs button.cur.on{background:#e7f6ef;border-color:#16a34a;color:#0b7a55}
+  .exp-box{border:1px solid #bfe6cf;background:#f3fbf6;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12.5px}
+  .exp-box b{color:#0b7a55}
+  .ctag.gL1{background:#fdecec;color:#b42318} .ctag.gL2{background:#fff1e6;color:#c2410c}
+  .ctag.gL3{background:#eef1f5;color:#4a5565} .ctag.gL4{background:#e8f0ff;color:#1d4ed8}
+  .ctag.gR{background:#f3e8ff;color:#7e22ce} .ctag.gQ{background:#e7f6ef;color:#0b7a55}
+  .ptag{display:inline-block;padding:0 6px;border-radius:10px;font-size:11px;font-weight:600}
+  .ptag.busy{background:#fdecec;color:#b42318} .ptag.quiet{background:#e7f6ef;color:#0b7a55}
   button.small-btn.prebtn-on{background:#eef2ff;border-color:#6366f1;color:#3730a3;font-weight:700}
   .set-tabs button.on{background:#eef2ff;border-color:#6366f1;color:#3730a3;font-weight:700}
   .set-plot{display:block;width:100%;max-width:420px;height:auto}
@@ -351,7 +361,7 @@
             <button class="ghost" id="btn-preset">Toy 12작업</button>
             <button class="ghost" id="btn-preset-small">소형 5작업</button>
             <button class="ghost" id="btn-real">실데이터 가져오기</button>
-            <button class="ghost" id="btn-sets" title="롤링 호라이즌 실험용 인스턴스 세트 — 5시간(균형 27 + 극단 16) · 10시간(균형 18 + 대규모 6 + 몰림 20) · 적하 중심 10시간(36)">실험 세트</button>
+            <button class="ghost" id="btn-sets" title="지금 실험 세트 exp2026 (작업 레코드 · 바쁜 달 2026-07~09 + 한가한 달 대조, 3시간 · 5시간) 가 맨 앞. 뒤는 참고용 (real2026 · 합성 세트)">실험 세트</button>
           </span>
         </h2>
         <div class="body" id="set-panel" style="display:none;border-bottom:1px solid var(--line);background:#fbfaff">
@@ -1077,18 +1087,24 @@ async function realInit(){
 }
 
 // ---------------------------------------------------------------- 실험 인스턴스 세트 (app/instance_sets.py)
-const SETS = {data:null, set:'rolling5h', filter:'', pick:null};
+const SETS = {data:null, set:'', filter:'', pick:null};
 $('#btn-sets').onclick = () => {
   const p = $('#set-panel'); const show = p.style.display === 'none';
   p.style.display = show ? '' : 'none';
   if (show && !SETS.data) loadSets();
 };
 async function loadSets(){
-  try { SETS.data = (await api('/api/instance_sets')).sets; }
+  try {
+    SETS.data = (await api('/api/instance_sets')).sets;
+    // 지금 실험 세트를 맨 앞 · 기본으로
+    SETS.data.sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0));
+    if (!SETS.set) SETS.set = (SETS.data.find(x => x.current && x.rows.length) || SETS.data[0] || {}).set || '';
+  }
   catch(e){ $('#set-box').innerHTML = `<span class="pill err">불러오기 실패</span> <span class="small">서버를 다시 켜 주세요 (새 기능)</span>`; return; }
   renderSets();
 }
-const SET_COLOR = {'균형':'#3b6fe0', '극단':'#ea7a2c', '대규모':'#9333ea', '몰림':'#0e9f6e', '적하 비중':'#0284c7', '적하 RH':'#ca8a04', '선박 패턴':'#db2777'};
+const SET_COLOR = {'균형':'#3b6fe0', '극단':'#ea7a2c', '대규모':'#9333ea', '몰림':'#0e9f6e', '적하 비중':'#0284c7', '적하 RH':'#ca8a04', '선박 패턴':'#db2777',
+  'L1':'#d92d20', 'L2':'#ea7a2c', 'L3':'#667085', 'L4':'#3b6fe0', 'R':'#9333ea', 'Q':'#0e9f6e'};
 function setPlot(rows){
   // 부하 지도: x = SC 부하, y = LC 부하. 평균(작업량 ÷ 시간 창) 또는 가장 바쁜 1시간
   const peak = SETS.axis === 'peak' && rows.some(r => r.rho_peak_sc != null);
@@ -1111,7 +1127,14 @@ function setPlot(rows){
       fill="${SET_COLOR[r.group] || '#888'}" fill-opacity=".8"><title>${esc(r.name)} · ${peak ? '가장 바쁜 1시간' : '평균'} ${(+X(r)).toFixed(2)} / ${(+Y(r)).toFixed(2)}</title></circle>`).join('');
   return `<svg class="set-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="세트 인스턴스의 SC·LC 부하 분포">${g}</svg>`;
 }
-const SET_TAG = {'균형':'bal', '극단':'ext', '대규모':'big', '몰림':'peak', '적하 비중':'ldshare', '적하 RH':'ldrh', '선박 패턴':'vessel'};
+const SET_TAG = {'균형':'bal', '극단':'ext', '대규모':'big', '몰림':'peak', '적하 비중':'ldshare', '적하 RH':'ldrh', '선박 패턴':'vessel',
+  'L1':'gL1', 'L2':'gL2', 'L3':'gL3', 'L4':'gL4', 'R':'gR', 'Q':'gQ'};
+// 실데이터 행의 날짜 · 블록 (exp2026 은 열로, real2026 은 desc 'A16 2025-03-02 23:00' 에서)
+function setWhen(r){
+  if (r.date) return {date: r.date, time: r.time || '', block: r.block || ''};
+  const m = /^(A\d\d) (\d{4}-\d\d-\d\d) (\d\d:\d\d)/.exec(r.desc || '');
+  return m ? {date: m[2], time: m[3], block: m[1]} : null;
+}
 function setSpark(r){
   // 시간별 도착 수: 위 = SC(AGV), 아래 = LC(외부트럭)
   const a = r.hist_sc || [], b = r.hist_lc || [];
@@ -1131,13 +1154,22 @@ function renderSets(){
   const rows = d.rows.filter(r => !SETS.filter || r.group === SETS.filter);
   const cnt = g => d.rows.filter(r => r.group === g).length;
   const tag = g => SET_TAG[g] || 'ext';
-  const tabs = (SETS.data||[]).length > 1 ? `<div class="set-tabs">${SETS.data.map(x =>
-    `<button class="ghost small-btn${x.set===d.set?' on':''}" data-setname="${esc(x.set)}">${esc(x.title)} · ${x.rows.length}개</button>`).join('')}</div>` : '';
-  $('#set-box').innerHTML = tabs + `
+  const tb = x => `<button class="ghost small-btn${x.current?' cur':''}${x.set===d.set?' on':''}" data-setname="${esc(x.set)}">${esc(x.title)} · ${x.rows.length}개</button>`;
+  const cur = (SETS.data||[]).filter(x => x.current), ref = (SETS.data||[]).filter(x => !x.current);
+  const tabs = (SETS.data||[]).length > 1 ? `<div class="set-tabs"><span class="lab">지금 실험</span>${cur.map(tb).join('')}</div>
+    <div class="set-tabs"><span class="lab">참고</span>${ref.map(tb).join('')}</div>` : '';
+  const real = d.rows.some(r => setWhen(r));
+  const nBusy = d.rows.filter(r => r.period === 'busy').length, nQuiet = d.rows.filter(r => r.period === 'quiet').length;
+  const expBox = d.current ? `<div class="exp-box"><b>지금 할 실험</b> · ${esc(d.experiments || '')}
+      ${nBusy || nQuiet ? ` · 바쁜 달(2026-07~09) <b>${nBusy}</b> · 한가한 달 대조(2026-04~05) <b>${nQuiet}</b>` : ''}
+      <div class="small muted" style="margin-top:3px">정적(E1)은 '비교군 MIP · 협업 MIP · 협업 MIP · 순서 교환' (지원 끄면 A · C), 롤링(E2)은 '롤링 · …' 방법을 고르세요.
+      서버 일괄: <code>run_rolling.py --set ${esc(d.set)} …</code> (SERVER.md 8절). 파일이 없으면 Mac 에서 <code>make_record_sets.py all</code> → rsync.</div></div>` : '';
+  $('#set-box').innerHTML = tabs + expBox + `
     <div class="gentitle" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${esc(d.title)}
       <span style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap">
         <button class="ghost small-btn" data-sf="">전체 ${d.rows.length}</button>
-        ${groups.map(g => `<button class="ghost small-btn" data-sf="${esc(g)}"><span class="ctag ${tag(g)}">${esc(g)}</span> ${cnt(g)}</button>`).join('')}
+        ${groups.map(g => { const lb = real ? ((d.rows.find(r => r.group === g) || {}).label || '') : '';
+          return `<button class="ghost small-btn" data-sf="${esc(g)}" title="${esc(lb)}"><span class="ctag ${tag(g)}">${esc(g)}</span>${real && lb ? ' ' + esc(lb.replace(/^[^·]*· /, '')) : ''} ${cnt(g)}</button>`; }).join('')}
         <button class="ghost small-btn" id="btn-set-save" title="보이는 인스턴스를 인스턴스 목록에 저장 (같은 내용은 한 번만)">${SETS.filter ? SETS.filter + ' 묶음' : '전체'} 목록에 저장</button>
       </span></div>
     <div class="small muted" style="margin-bottom:8px">${esc(d.note)} 행이나 점을 누르면 편집기에 불러옵니다. 출처: ${esc(d.source||'')}</div>
@@ -1150,18 +1182,22 @@ function renderSets(){
         <div class="small muted">점 = 인스턴스 하나. ${SETS.axis==='peak' ? '가장 바쁜 1시간에 들어온 작업량 ÷ 1시간 (몰림 정도)' : `평균 부하 = 작업량 ÷ ${d.rows[0] && d.rows[0].hours ? d.rows[0].hours : 5}시간`}. 1 을 넘으면(점선 밖) 그 크레인은 일이 넘침.</div></div>
       <div class="cand-wrap" style="flex:1 1 420px;min-width:0;max-height:360px;overflow:auto"><table class="cand-table">
         <thead><tr><th>묶음</th><th>이름</th>
+          ${real ? `<th>날짜 · 시각</th><th>블록</th>${nBusy || nQuiet ? '<th>기간</th>' : ''}` : ''}
           <th class="num" title="DS · LD · GI · GO">작업</th>
           <th class="num" title="적하(LD) / 반출(GO) rehandle 수">RH 적하/반출</th>
           <th class="num" title="평균 부하 ρ (작업량 ÷ 시간 창)">부하 SC / LC</th>
           <th class="num" title="1시간 창(15분씩 밀며)에 도착한 작업의 작업량 ÷ 1시간 의 최댓값 — 몰림 정도. 1 을 넘으면 그 시간엔 일이 넘침">가장 바쁜 1시간</th>
           <th title="시간별 도착 수 (위 파랑 = SC · AGV, 아래 주황 = LC · 외부트럭)">시간별 도착</th>
-          <th class="num" title="마지막 트럭 도착 (시간)">마지막 도착</th></tr></thead>
+          ${real ? `<th class="num" title="실제 기록의 작업당 평균 대기 Σ(c − a) ÷ 작업 수 (모형 목적과 같은 기준, 모형 밖 크레인 이동 때문에 모형 값보다 큼)">실제 대기/작업</th>`
+                 : `<th class="num" title="마지막 트럭 도착 (시간)">마지막 도착</th>`}</tr></thead>
         <tbody>${rows.map(r => `<tr data-sid="${esc(r.id)}" class="${SETS.pick===r.id?'on':''}" title="${esc(r.desc)}">
-          <td><span class="ctag ${tag(r.group)}">${esc(r.group)}</span></td><td>${esc(r.label)} #${esc(r.key.split('_').pop())}</td>
+          <td><span class="ctag ${tag(r.group)}">${esc(r.group)}</span></td><td>${real ? esc(r.key || '') : `${esc(r.label)} #${esc(r.key.split('_').pop())}`}</td>
+          ${real ? (w => `<td>${w ? esc(w.date + ' ' + w.time) : '–'}</td><td>${w ? esc(w.block) : '–'}</td>${nBusy || nQuiet ? `<td>${r.period ? `<span class="ptag ${esc(r.period)}">${r.period === 'busy' ? '바쁜 달' : '한가한 달'}</span>` : ''}</td>` : ''}`)(setWhen(r)) : ''}
           <td class="num">${r.n_ds}·${r.n_ld}·${r.n_gi}·${r.n_go}</td><td class="num">${r.rh_ld} / ${r.rh_go}</td>
           <td class="num">${r.rho_sc.toFixed(2)} / ${r.rho_lc.toFixed(2)}</td>
           <td class="num">${r.rho_peak_sc==null ? '–' : `${r.rho_peak_sc.toFixed(2)} / ${r.rho_peak_lc.toFixed(2)}`}</td>
-          <td>${setSpark(r)}</td><td class="num">${r.last_arrival_h.toFixed(1)}h</td></tr>`).join('')}
+          <td>${setSpark(r)}</td>${real ? `<td class="num">${r.actual_wait == null || !r.jobs ? '–' : (r.actual_wait / r.jobs / 60).toFixed(1) + '분'}</td>`
+            : `<td class="num">${r.last_arrival_h.toFixed(1)}h</td>`}</tr>`).join('')}
         </tbody></table></div>
     </div>
     <div id="set-msg" class="small" style="margin-top:6px"></div>`;
@@ -1177,8 +1213,9 @@ async function pickSetInstance(id){
   const r = await api(`/api/instance_sets/${encodeURIComponent(SETS.set)}/${encodeURIComponent(id)}`);
   state.instance = r.instance; renderInstance();
   const row = d && d.rows.find(x => x.id === id);
-  $('#set-msg').innerHTML = `<span class="pill ok">불러옴</span> ${esc(r.instance.name)} — ${esc(row ? row.desc : '')}.
-    <span class="muted">'롤링 · …' 방법과 함께 돌리세요 (AGV 정보 H 는 방법 옵션). 작업이 많아 협업 MIP 는 오래 걸립니다.</span>`;
+  $('#set-msg').innerHTML = `<span class="pill ok">불러옴</span> ${esc(r.instance.name)} — ${esc(row ? (row.label || '') + ' · ' + row.desc : '')}.
+    <span class="muted">${d && d.current ? '정적(E1): 비교군 MIP · 협업 MIP · 협업 MIP · 순서 교환 / 롤링(E2): 롤링 · … 방법 (AGV 정보 H 는 방법 옵션).'
+      : "'롤링 · …' 방법과 함께 돌리세요 (AGV 정보 H 는 방법 옵션)."} 작업이 많으면 협업 MIP 는 오래 걸립니다.</span>`;
 }
 async function saveSet(){
   const btn = $('#btn-set-save'); btn.disabled = true;
@@ -1225,7 +1262,6 @@ async function realCandidates(){
         <th class="num" title="GO rehandle 개수">GO RH</th>
         <th class="num" title="그 시간 GO 트럭 대기(완료−요청) 중앙값">GO 대기</th>
         <th class="num" title="그 시간 SC 가 무언가(AH 포함) 하던 비율">SC 가동</th>
-        <th class="num" title="창 규칙: 지원을 끈 같은 디코더 대비 트럭 대기 변화 (미리 돌려 본 값)">창 규칙</th>
         <th class="num" title="협업 MIP: 비교군 MIP 대비 (이 서버 Gurobi 로 못 푼 구간은 –)">협업 MIP</th></tr></thead>
       <tbody>${rows.map(r => {
         const k = `${r.day}|${r.block}|${r.start}`;
@@ -1234,7 +1270,7 @@ async function realCandidates(){
           <td class="num">${r.n_go} · ${r.n_gi} · ${r.n_sc_main}</td><td class="num">${r.go_rh}</td>
           <td class="num">${r.go_wait_med_min==null?'–':r.go_wait_med_min.toFixed(0)+'분'}</td>
           <td class="num">${r.sc_busy==null?'–':Math.round(r.sc_busy*100)+'%'}</td>
-          <td class="num">${pc(r.window_gain_pct)}</td><td class="num">${pc(r.coop_gain_pct)}</td></tr>`;
+          <td class="num">${pc(r.coop_gain_pct)}</td></tr>`;
       }).join('')}</tbody></table></div>
     <div id="cand-msg" class="small" style="margin-top:4px"></div>`;
   $$('#real-cand [data-cf]').forEach(b => b.onclick = () => { CAND.filter = b.dataset.cf; realCandidates(); });
@@ -1678,7 +1714,9 @@ function compareTableHTML(rs, act){
 }
 
 // 롤링 결과와 짝지을 정적(정보를 처음부터 다 아는) 결과
-const ROLL_PAIR = {rolling_coop: 'coop', rolling_coop_swap: 'coop_swap', rolling_window_v2: 'window_rule_v2', rolling_baseline: 'baseline', rolling_rule_ls: 'rule_ls', rolling_rule_ls_swap: 'rule_ls_swap'};
+const ROLL_PAIR = {rolling_coop: 'coop', rolling_coop_swap: 'coop_swap', rolling_baseline: 'baseline', rolling_rule_ls: 'rule_ls', rolling_rule_ls_swap: 'rule_ls_swap'};
+// 협업 효과: 같은 실행의 '롤링 · 고정 순서 · 협업 없음' 대비
+const ROLL_COOP = ['rolling_coop', 'rolling_coop_swap', 'rolling_rule_ls', 'rolling_rule_ls_swap'];
 function rollingCardsHTML(r, rs){
   const m = M(r), sched = r.schedule || [];
   const sgn = v => v==null ? '–' : (v>0?'−':v<0?'+':'')+Math.abs(v).toFixed(1)+'%';
@@ -1701,7 +1739,7 @@ function rollingCardsHTML(r, rs){
   const ext = m.truck_wait_external || 0;
   // ④ 정보 손실: 같은 방법의 정적 결과와 비교 (조건이 같을 때만 의미)
   const pk = ROLL_PAIR[r.method], st = pk && rs.find(x => x.method===pk && x.makespan!=null && !M(x).rolling);
-  const ref = r.method==='rolling_window_v2' ? rs.find(x => x.method==='rolling_nohelp' && x.makespan!=null) : null;
+  const ref = ROLL_COOP.includes(r.method) ? rs.find(x => x.method==='rolling_nohelp' && x.makespan!=null) : null;
   let infoBox = '';
   if (st){
     const ms = M(st), stH = ms.ld_lookahead == null ? null : +ms.ld_lookahead;
@@ -1717,10 +1755,10 @@ function rollingCardsHTML(r, rs){
   } else if (pk) {
     infoBox = `<div class="box"><div class="k">정보를 다 아는 정적 결과 대비</div><div class="v">–</div>
       <div class="sub">${pk==='baseline' ? "같은 실행에 정적 '비교군' 을 함께 돌리면 정보 손실이 나옵니다"
-        : `같은 실행에 정적 '${pk==='coop'?'협업 모델':pk==='coop_swap'?'협업 MIP · 순서 교환':pk==='rule_ls'?'규칙 기반 지역탐색':pk==='rule_ls_swap'?'규칙 기반 지역탐색 (지원 + 순서 교환)':'Window–Slack ver2'}' 를 'AGV 도착 ${(H/60).toFixed(0)}분 전부터' 옵션으로 함께 돌리면 정보 손실이 나옵니다`}</div></div>`;
+        : `같은 실행에 정적 '${pk==='coop'?'협업 모델':pk==='coop_swap'?'협업 MIP · 순서 교환':pk==='rule_ls'?'규칙 기반 지역탐색':pk==='rule_ls_swap'?'규칙 기반 지역탐색 (지원 + 순서 교환)':pk}' 를 'AGV 도착 ${(H/60).toFixed(0)}분 전부터' 옵션으로 함께 돌리면 정보 손실이 나옵니다`}</div></div>`;
   }
   const refBox = ref ? (() => { const g = pct(M(ref).truck_wait_sum, m.truck_wait_sum);
-    return `<div class="box"><div class="k">롤링 · 지원 없음 대비 (지원 효과)</div><div class="v ${cls(g)}">${sgn(g)}</div>
+    return `<div class="box"><div class="k">롤링 · 고정 순서 · 협업 없음 대비 (협업 효과)</div><div class="v ${cls(g)}">${sgn(g)}</div>
       <div class="sub">${fmt(M(ref).truck_wait_sum)} → ${fmt(m.truck_wait_sum)} (같은 정보 · 투입 조건)</div></div>`; })() : '';
   const inner = m.inner_status ? Object.entries(m.inner_status).map(([k,v]) => `${k} ${v}`).join(' · ') : '';
   return `<div class="impr roll">

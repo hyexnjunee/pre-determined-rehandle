@@ -819,7 +819,6 @@ def load_candidates(folder: str) -> dict:
     out = []
     for r in rows:
         e = ev.get((r["day"], r["block"], r["start"]), {})
-        nh, w = num(e.get("window_nohelp")), num(e.get("window_rule"))
         bs, cp = num(e.get("baseline")), num(e.get("coop"))
         out.append({
             "group": r["group"], "tag": r["group"].split()[0],
@@ -828,8 +827,6 @@ def load_candidates(folder: str) -> dict:
             "go_rh": int(float(r["go_rh"])), "go_wait_med_min": num(r["go_wait_med_min"]),
             "go_queued_at_start": int(float(r["go_queued_at_start"])),
             "sc_busy": num(r["sc_busy"]), "lc_busy": num(r["lc_busy"]),
-            "window_gain_pct": (round(100 * (nh - w) / nh, 1) if nh and w is not None else None),
-            "window_assist": num(e.get("window_rule_assist")),
             "coop_gain_pct": (round(100 * (bs - cp) / bs, 1)
                               if bs and cp is not None and e.get("coop_status") == "OPTIMAL" else None),
         })

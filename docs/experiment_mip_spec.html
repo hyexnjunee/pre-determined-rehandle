@@ -95,6 +95,9 @@ svg .lab{fill:var(--ink);font-size:11.5px}
 <tr><td>실제 성과</td><td></td><td><code>c_complete − q_request</code></td><td><code>meta.actual</code></td></tr>
 </tbody></table></div>
 <p class="m">예전 real2026 은 AGV 의 a 도 <code>REQ_DT</code>(= 야드 접근, 도착보다 약 35초 앞)였다. 레코드로 다시 만들면 AGV 는 실제 도착을 쓴다.</p>
+<div class="key"><b>실험 세트 exp2026 (2026-11-26)</b> — 위 규칙으로 만든 지금 실험용 세트. 바쁜 달 2026-07 ~ 09 에서 L1 적하 밀림 + LC 여유 9 · L2 적하 리핸들 집중 10 ·
+L3 둘 다 바쁨 10 · L4 평상시 10 · R 무작위 12, 한가한 달 2026-04 ~ 05 대조 Q 12 = 63구간 × 3시간 · 5시간. 3시간 중앙값 n = 34 · R = 12 · T = 51 (최대 59 · 58 · 96).
+웹 '실험 세트' 맨 앞 탭, 서버는 rsync (SERVER.md 8절). 만드는 법 <code>web/experiments/make_record_sets.py all</code>, 고른 기준 <code>analysis/exp_sets_2026/README.md</code>.</div>
 
 <h2 id="s3">3. 실험 MIP</h2>
 <h3>3.1 공통 식 (보완 ver 노트북, D 기준)</h3>
@@ -127,9 +130,9 @@ svg .lab{fill:var(--ink);font-size:11.5px}
 <li>롤링 공통 설정은 현재 기본값 그대로다: 새 정보마다 재계획, 크레인별 앞 12개, 동결은 다음 1개 · 5분, 재계획 1회 10초, 전체 900초.</li>
 </ul>
 
-<h3>3.4 코드에서 바꿀 것 (아직 안 함)</h3>
+<h3>3.4 코드에서 바꿀 것 (① 2026-11-26 함, ② ~ ⑤ 아직)</h3>
 <div class="tw"><table><thead><tr><th></th><th>내용</th><th>위치</th></tr></thead><tbody>
-<tr><td>①</td><td>레코드 → 인스턴스. 작업마다 q · a · r · t̂ 를 저장하고, Job 스키마에 선택 필드를 추가한다</td><td>새 <code>make_record_sets.py</code>, <code>app/schema.py</code></td></tr>
+<tr><td>①</td><td><b>함 (2026-11-26)</b>: 레코드 → 실험 세트 <b>exp2026</b> (바쁜 달 2026-07 ~ 09 51구간 + 한가한 달 대조 12구간, 3h · 5h 126개). 작업마다 q · a · r · t̂ 는 Job 스키마 대신 <code>meta.timing</code> 에 저장 (모형 변경 없음)</td><td><code>web/experiments/make_record_sets.py</code></td></tr>
 <tr><td>②</td><td>적하 차량 준비를 인계 시점 기준으로 바꾼다: s<sub>j</sub> + p<sub>j</sub> − drop ≥ a<sub>j</sub>. 실기록 LD 29 %가 AGV 도착 전에 시작한다. 반출은 지금처럼 s ≥ q (실기록 100 % 요청 뒤 시작)</td><td>노트북 (9), 옵션 <code>HANDOVER_READY</code></td></tr>
 <tr><td>③</td><td>S2: 작업 공개와 도착 확정을 두 단계로 나누고, 적하 리핸들은 r<sub>p(r)</sub> 부터 가능하게 한다</td><td><code>app/methods/rolling.py</code></td></tr>
 <tr><td>④</td><td>결과에 Σ(c − q), 외부트럭 p95 · 최대를 남긴다</td><td><code>finalize</code>, <code>run_rolling.py</code></td></tr>
@@ -207,13 +210,13 @@ A · C (지원 없음)는 리핸들 15개 이상이어도 상위 10 %가 2초 �
 
 <h2 id="s7">7. 실험 계획과 시간 예산 (서버 16 스레드, 순차 기준 추정)</h2>
 <div class="tw"><table><thead><tr><th>실험</th><th>범위</th><th class="n">실행 수</th><th>가정</th><th class="n">예상</th></tr></thead><tbody>
-<tr><td>E1 정적 S0</td><td>real2026_3h 52 × A0 · A · B · C · D, 1회 600초</td><td class="n">260</td><td>A0 · A · C 대부분 1분 안. B · D 는 리핸들 ≤ 10 (18개) 1분 안, 11 ~ 20 (21개) 1 ~ 600초, &gt; 20 (13개) 제한 도달</td><td class="n">5 ~ 12 시간</td></tr>
-<tr><td>E2 롤링 S1</td><td>real2026_3h · 5h 104 × A0 · A · B · C · D</td><td class="n">520</td><td>재계획 ≈ 본 작업 수 (모형당 약 4,300번). B · D 는 재계획의 약 20 %가 10초 제한, 나머지 0.2초</td><td class="n">5 ~ 6 시간</td></tr>
-<tr><td>E2 롤링 S2</td><td>같음</td><td class="n">520</td><td>재계획 ≈ 본 작업 + AGV 도착 확정 (모형당 약 6,900번)</td><td class="n">8 ~ 9 시간</td></tr>
+<tr><td>E1 정적 S0</td><td><b>exp2026_3h 63</b> × A0 · A · B · C · D, 1회 600초</td><td class="n">315</td><td>A0 · A · C 대부분 1분 안. B · D 는 리핸들 ≤ 10 (26개) 1분 안, 11 ~ 20 (21개) 1 ~ 600초, &gt; 20 (16개) 제한 도달</td><td class="n">6 ~ 14 시간</td></tr>
+<tr><td>E2 롤링 S1</td><td><b>exp2026_3h · 5h 126</b> × A0 · A · B · C · D</td><td class="n">630</td><td>재계획 ≈ 본 작업 수 (모형당 약 5,600번). B · D 는 재계획의 약 20 %가 10초 제한, 나머지 0.2초</td><td class="n">6 ~ 8 시간</td></tr>
+<tr><td>E2 롤링 S2</td><td>같음 (③ 구현 뒤)</td><td class="n">630</td><td>재계획 ≈ 본 작업 + AGV 도착 확정 (모형당 약 9,000번)</td><td class="n">10 ~ 12 시간</td></tr>
 <tr><td>E3 크기별 측정</td><td><code>bench_mip.py time</code>, 3h × k 6 · 8 · 12 × 구간 2 × A ~ D, 1회 60초</td><td class="n">약 1,250</td><td>재계획 크기 그대로, 실제 Gurobi 로 6.2절을 다시 잰다</td><td class="n">약 3 시간</td></tr>
 </tbody></table></div>
 <ul>
-<li><b>합계</b>: 약 20 ~ 27시간. 롤링 B · D 의 계획 범위를 크레인별 8개로 줄이면, 제한 도달 재계획이 약 10 %로 줄어 E2 가 8 ~ 9시간 정도로 준다.</li>
+<li><b>합계</b>: 약 25 ~ 37시간 (exp2026, 2026-11-26 다시 어림. real2026 기준은 20 ~ 27시간). 롤링 B · D 의 계획 범위를 크레인별 8개로 줄이면, 제한 도달 재계획이 약 10 %로 줄어 E2 가 8 ~ 9시간 정도로 준다.</li>
 <li><code>run_rolling.py --workers</code> 로 나눠 돌리면 벽시계 시간은 더 준다. 단 한 실행의 스레드를 줄이면 1회 풀이도 느려진다.</li>
 <li>먼저 E3 와 E1 의 L4 · R 몇 개로 이 예산을 확인한 뒤 나머지를 돌리는 순서를 권한다.</li>
 </ul>

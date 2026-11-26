@@ -125,7 +125,15 @@ K = 0 이면 협업 모델과 같은 값. `반대편 크레인 지원 허용` �
 실험: `run_rolling.py --swap [--swap-window K] [--swap-fixed-ld] [--swap-fixed-ds]` → `full_swap` · `full_swaponly` · `roll_swap`.
 롤링판은 원래 크레인이 rehandle 을 이미 시작한 본 작업을 다음 재계획에서 맨 앞에 두고 교환하지 않는다 (`SWAP_LOCKED`, 2026-11-06 (3) — 이전엔 최종 검사 실패로 ERROR).
 
-### 실데이터 실험 세트 real2026 (2026-11-06)
+### 지금 실험 세트 exp2026 (2026-11-26)
+
+`exp2026_3h` · `exp2026_5h` = 작업 레코드(`analysis/job_records`)로 만든 63구간 × 3 · 5시간. 바쁜 달 2026-07 ~ 09 에서 L1 9 · L2 10 · L3 10 · L4 10 · R 12,
+한가한 달 2026-04 ~ 05 대조 Q 12. AGV 준비 = 실제 도착, 트럭 = 요청, 작업마다 q · a · r · a_known 을 `meta.timing` 에 (S0 · S1 · S2).
+웹 실행 탭 "실험 세트" 의 **맨 앞 탭(지금 실험)** 이고 기본으로 열린다 (날짜 · 블록 · 바쁜 달/한가한 달 · 실제 대기 열).
+Mac 에서 `python3 experiments/make_record_sets.py all` 로 `data/instance_sets/exp2026_*/` 에 만들고(GitHub 제외), 서버는 rsync (SERVER.md 8.1절).
+실험 MIP A 키 `full_coopoff` · `roll_coopoff`, 롤링 C `roll_swaponly` 를 `run_rolling.py` 에 추가했다.
+
+### 실데이터 실험 세트 real2026 (2026-11-06, 이제 참고용)
 
 `real2026_3h` · `real2026_5h` = 동원 2차 데이터에서 뽑은 52구간 (L1~L4 각 10, R 12). 정의로 만들 수 없고 파일로만 있다:
 Mac 에서 `python experiments/make_real_sets.py` 로 `data/instance_sets/real2026_*/` 에 설치(GitHub 제외), 서버는 rsync (SERVER.md 8절).
@@ -149,14 +157,23 @@ class MyModel(NotebookModel):
 `app/registry.py` 의 `build_registry()` 목록에 한 줄 추가하면 홈 카드·비교표·Gantt·논문 표가 자동으로 붙는다.
 비교군(`baseline`)을 맨 앞에 두어야 개선율이 비교군 기준으로 계산된다.
 
-### 휴리스틱 (`app/methods/window_rule.py`)
+### 비교 모델 (2026-11-26 정리, 11개)
 
-| key | 내용 | MIP 대비 기준 |
+| 구분 | 웹 방법 (key) | 내용 |
 |---|---|---|
-| `window_rule` | Window–Slack 지원 규칙 (`app/methods/window_rule.py`): 원래 크레인이 바쁠 때 위 rehandle 부터 하나씩 반대편이 넘겨받고, 지원 크레인 자기 트럭이 오면 멈춤. 판단 기록·멈춘 이유를 결과 메모에 남김 | `coop` |
-| `window_rule_v2` | ver2 = ver1 + ① 빈틈 탐색(첫 자리에서 지원 크레인 트럭에 걸리면 지원 크레인 자기 작업 사이의 다음 빈틈들을 차례로 시도) + ② 사후 재검사(새로 넣은 지원 때문에 앞서 넣은 지원이 자기 트럭 도착 뒤로 밀리면 그 자리는 쓰지 않음). 둘 다 끄면 ver1 과 같은 해 | `coop` |
+| 정적 | 비교군 MIP (`baseline`) | A0: 지원 없음, rehandle 은 본 작업 처리시간 안 = 현재 운영 |
+| 정적 | 협업 MIP (`coop`) | B: rehandle 지원 (x · y). 지원을 끄면 A |
+| 정적 | 협업 MIP · 순서 교환 (`coop_swap`) | D: 지원 + 본 작업 K칸 교환 (w). 지원을 끄면 C |
+| 정적 | 규칙 기반 지역탐색 (`rule_ls`) | 협업 MIP 와 같은 공간을 solver 없이 탐색. 초기해 = 고정 순서 · 협업 없음 |
+| 정적 | 규칙 기반 지역탐색 · 교환 (`rule_ls_swap`) | 위 + 순서 교환 |
+| 롤링 | 비교군 MIP (`rolling_baseline`) | 같은 정보 조건의 현재 운영 |
+| 롤링 | 고정 순서 · 협업 없음 (`rolling_nohelp`) | 정해진 순서 그대로, 시각만 계산 (디코더) — 협업 효과의 기준 |
+| 롤링 | 협업 MIP · 협업 MIP 교환 · 규칙 LS · 규칙 LS 교환 | 위 정적 방법을 재계획마다 |
 
-`coop`·`window_rule`·`window_rule_v2` 의 "rehandle 은 트럭 도착 뒤에만 시작" (`RH_AFTER_ARRIVAL`) 은 기본 켬이다.
+Window–Slack 규칙(`window_rule` · `window_rule_v2` · `rolling_window_v2`)은 2026-11-26 에 뺐다 (코드는 git 기록에 남음).
+시각 계산 디코더는 `app/methods/decoder.py` 로 옮겼다 (결과 같음).
+
+`coop`·`coop_swap`·`rule_ls` 의 "rehandle 은 트럭 도착 뒤에만 시작" (`RH_AFTER_ARRIVAL`) 은 기본 켬이다.
 켠 상태가 다르면 "MIP 대비" 칸에 "조건 다름" 으로 표시하고 값을 계산하지 않는다.
 같은 세 모델(과 보완 ver · RH+LonRem)에 "적하(LD) rehandle 은 AGV 도착 H분 전부터 미리 가능" (`LD_LOOKAHEAD`) 옵션이 있고,
 **기본 켬 · H 60분** 이다 (2026-11-06 (2) 부터. AGV 는 미리 배차되므로 따로 체크할 필요 없게). 끄면 적하 rehandle 도 트럭 도착 뒤.
@@ -177,10 +194,10 @@ class MyModel(NotebookModel):
 
 ### 규칙 기반 지역탐색 (`app/methods/rule_ls.py`, 2026-11-09, 설계 `model/heuristic_design.md` · 그림 `docs/heuristic_design.html`)
 협업 MIP · 보완 ver 의 결정을 그대로 탐색하는 solver-free 휴리스틱. "규칙 기반 지역탐색 (지원)" `rule_ls` · "(지원 + 순서 교환)" `rule_ls_swap` · 롤링판 두 개.
-- 해 = 크레인마다 작업 목록 (원래 크레인의 rehandle 은 본 작업 바로 앞). 이동: 넘기기(x · y) · 되돌리기 · 본 작업 앞으로 1~K칸 (w). 간섭 순서(z) · 시각(s)은 창 규칙과 같은 디코더
+- 해 = 크레인마다 작업 목록 (원래 크레인의 rehandle 은 직전 본 작업과 그 본 작업 사이). 이동: 넘기기(x · y) · 되돌리기 · 본 작업 앞으로 1~K칸 (w). 간섭 순서(z) · 시각(s)은 디코더 (`decoder.py`)
 - 후보마다 "당겨지는 시간 × 뒤에 기다리는 트럭 수 − 밀리는 시간(빈틈 뺀) × 트럭 수" 로 점수, 상위 M(10)개만 정확히 계산. 대기열 없는 본 작업은 지원 후보에서 뺌
-- 시작점 = 무지원 · Window–Slack v2 중 좋은 쪽부터, 지역 최적에서 무작위 두 수로 흔들기 30번. 동점이면 일찍 끝내는 해. 마지막에 노트북 제약 검사
-- 작은 몰림 인스턴스 8개: MIP 최적 대비 평균 1.0 % (지원) · 1.5 % (지원 + 교환), 1초 안팎. 실데이터 7구간 정적: 무지원 대비 19.7 % (v2 10.4 %)
+- 초기해 = 고정 순서 · 협업 없음 하나 (2026-11-26, Window–Slack v2 시작점 삭제 — real2026 15구간에서 최종값 거의 같음), 지역 최적에서 무작위 두 수로 흔들기 30번. 동점이면 일찍 끝내는 해. 마지막에 노트북 제약 검사
+- 작은 몰림 인스턴스 8개: MIP 최적 대비 평균 1.0 % (지원) · 1.5 % (지원 + 교환), 1초 안팎. 실데이터 7구간 정적: 무지원 대비 19.7 %
 - 실험: `run_rolling.py --rls` → `full_rls` · `full_rlsswap` · `full_rlsswaponly` · `roll_rls` · `roll_rlsswap` (`--rls-time` 30 s, `--rls-replan-time` 5 s)
 
 ### 비교 실험 일괄 실행 (`experiments/run_experiments.py`)
@@ -193,7 +210,7 @@ python experiments/run_experiments.py --groups real                             
 ```
 
 결과는 `experiments/out/<시각>/` 에 `results.csv`(인스턴스 × 방법), `summary.csv`(조건별 평균), `report.md`(표), `instances/`(재현용 JSON).
-지표: 무지원 대비 개선(창 규칙에서 지원만 끈 것 대비), 비교군 MIP 대비 개선, 협업 MIP 대비 RPD(협업 MIP 가 OPTIMAL 일 때), 지원 RH 수, 겹침 / 기다림.
+지표: 무지원 대비 개선(고정 순서 · 협업 없음 `nohelp` 대비), 비교군 MIP 대비 개선, 협업 MIP 대비 RPD(협업 MIP 가 OPTIMAL 일 때), 지원 RH 수, 겹침 / 기다림.
 실데이터 후보 구간은 `../analysis/instance_candidates/candidates.csv` (고른 기준은 그 폴더 README).
 웹에서는 실행 탭 → "실데이터 가져오기" 맨 위 **추천 실험 구간** 표에서 행을 누르면 그 구간이 바로 불러와지고,
 "목록에 저장" 을 누르면 보이는 구간을 `[추천 A1] …` 이름으로 인스턴스 목록에 한꺼번에 저장한다.
@@ -209,10 +226,10 @@ ETD 가 맞지 않으면 그만큼 늦춰 실행 → 최종 스케줄은 항상 
 | 웹 방법 | 안쪽 계획 방법 |
 |---|---|
 | 롤링 · 비교군 MIP | 비교군 노트북 (지원 없음, rehandle 은 본 작업 처리시간 안 = 현재 운영) — 롤링 방법들의 기준 |
-| 롤링 · Window–Slack ver2 | 창 규칙 v2 (AGV H분 전 · 반출 도착 뒤 규칙) |
-| 롤링 · 지원 없음 | 같은 설정에서 지원만 끔 (기준) |
+| 롤링 · 고정 순서 · 협업 없음 | 정해진 순서 그대로 디코더가 시각만 계산 (협업 효과의 기준, 규칙 LS 의 초기해) |
 | 롤링 · 협업 MIP | 협업 MIP, 재계획 1회 제한 시간 옵션 |
 | 롤링 · 협업 MIP · 순서 교환 (보완 ver) | 보완 ver 노트북 (아래), 재계획마다 공개된 작업 안에서 K칸 교환 |
+| 롤링 · 규칙 기반 지역탐색 (+ 교환) | 규칙 LS, 재계획 1회 제한 옵션 |
 
 옵션: AGV 정보 시간 H(분), 외부트럭 정보 시간(분, 기본 0 = 도착해야 앎),
 **작업 투입(재계획) 방식** — `새 정보마다`(기본, 트럭이 오면 바로 배정하는 현실 운영) 또는 `일정 간격`(비교용, 첫 작업 시각부터 Δ분마다, 기본 30분:
@@ -231,14 +248,14 @@ ETD 가 맞지 않으면 그만큼 늦춰 실행 → 최종 스케줄은 항상 
 - `재계획 1회 제한` 기본 10초, `직전 계획을 MIP 초기해로` (롤링 MIP, 기본 켬) — 직전 계획의 지원 배정을 MIP 시작해로, 시작 시각을 힌트로 준다
 **시간 관리** (큰 · 극단 인스턴스에서 끝나지 않을 때): `재계획 1회 제한 (s)` 은 MIP · 규칙 한 번의 제한,
 `롤링 전체 제한 (s, 기본 900)` 은 롤링 전체 — 남은 시간을 남은 투입 수로 나눠 1회 제한을 줄이고, 다 쓰면 남은 재계획은
-창 규칙 v2 1초(안쪽이 창 규칙이면 1초 제한)로 마무리한다. `크레인별 앞에서 몇 개까지 계획 (기본 12)` 은 대기열이 길 때
+규칙 기반 지역탐색 1초(안쪽이 규칙 LS 면 1초 제한)로 마무리한다. `크레인별 앞에서 몇 개까지 계획 (기본 12)` 은 대기열이 길 때
 재계획 문제 크기를 묶는다 (잘렸으면 확정이 나오는 동안 같은 시점에서 다음 묶음을 이어서 계획). 진행은 로그 탭에 `[롤링] 투입 k/N …`.
 AGV 사전 정보로 **AGV 도착 전에 시작한 적하 rehandle** 은 초록 테두리(도착 뒤까지 이어지면 점선)로, LC·SC 행 사이 **"AGV 정보" 띠** 에
 적하 작업마다 정보 공개(◆, 도착 H분 전) → AGV 도착(▼) 선과, 미리 한 rehandle → 도착 → 해측 적하 시작 점선이 그려진다.
 `사전 수행만 강조` 버튼을 누르면 그것들만 진하게 보인다.
 결과 요약 카드에는 모델 이름이 붙고, 롤링 결과는 보라색 카드 한 줄이 더 나온다: 정보·투입 설정, AGV 도착 전에 시작한 적하 rehandle,
-외부트럭 투입 대기(트럭이 와도 다음 투입까지 계획에 못 들어간 시간), 롤링 · 지원 없음 대비(지원 효과), 정적 결과 대비(정보 손실 —
-같은 실행에 정적 협업 모델 · 창 규칙 v2 가 있을 때. AGV 사전 정보 조건이 다르거나 정적 MIP gap 이 크면 경고), 재계획 · 실행 보정.
+외부트럭 투입 대기(트럭이 와도 다음 투입까지 계획에 못 들어간 시간), 롤링 · 고정 순서 · 협업 없음 대비(협업 효과, 협업 MIP · 규칙 LS 롤링판), 정적 결과 대비(정보 손실 —
+같은 실행에 같은 방법의 정적판이 있을 때. AGV 사전 정보 조건이 다르거나 정적 MIP gap 이 크면 경고), 재계획 · 실행 보정.
 생성기의 **롤링 실험값** = 적하 rehandle 실험값 × 작업 2배(DS 8 · LD 12 · GI 8 · GO 8, 약 2~3시간).
 같은 조건의 상한은 "협업 모델" 에 `AGV 도착 H분 전부터` 옵션을 켠 정적 해(모든 도착을 처음부터 앎).
 
@@ -283,7 +300,7 @@ python experiments/run_rolling.py --set rolling5h --mip --workers 8 --threads 8 
 (`deploy/start.sh` 웹, `deploy/run_experiment.sh` 백그라운드 실험, `deploy/check_env.py` 진단).
 `--workers` 로 돌리면 끝난 인스턴스까지 `results_partial.csv` 에 계속 저장된다.
 
-결과 표: 롤링 비교군 대비 %(같은 정보 조건의 현재 운영 대비), 실제 기록 대비 %(실데이터만), 무지원 대비 %(롤링 · 지원 없음 대비), 정보 손실 %(같은 방법의 정적 해 대비), 적하 / 반출 지원 수,
+결과 표: 롤링 비교군 대비 %(같은 정보 조건의 현재 운영 대비), 실제 기록 대비 %(실데이터만), 무지원 대비 %(롤링 · 고정 순서 · 협업 없음 대비), 정보 손실 %(같은 방법의 정적 해 대비), 적하 / 반출 지원 수,
 AGV 도착 전에 끝낸 적하 rehandle 수, AGV 대기 · 외부트럭 대기, makespan, 교환 쌍(보완 ver, 괄호 = 적하끼리), 재계획 횟수.
 실데이터 인스턴스면 report.md 아래에 **실제 기록과 비교** 표가 따로 나온다: 방법마다 트럭 대기 합 · AGV 대기 · 외부트럭 대기 · makespan 을
 같은 구간의 실제 값과 나란히 (방법 / 실제, 실제 대비 % = (방법 − 실제) / 실제). 인스턴스별은 results.csv 의 `actual_*` · `vs_actual*` 열.
@@ -321,13 +338,15 @@ web/
       baseline.py          Reha_Crane_baseline.ipynb 어댑터
       coop.py              Reha_Crane_predetermined.ipynb 어댑터
       rules.py             휴리스틱 공용 함수 (작업 분해 · 제약 검증 · 목적값). 2015 논문 기반 LonRem · RemReq · RH+LonRem 클래스도 남아 있으나 2026-10-19 비교 목록에서 뺌
-      window_rule.py       Window–Slack 지원 규칙 휴리스틱
+      decoder.py           디코더: 크레인별 작업 순서 → 시작 시각 (노트북 제약, 간섭 rollout)
+      rule_ls.py           규칙 기반 지역탐색 (초기해 = 고정 순서 · 협업 없음)
       rolling.py           롤링 호라이즌 (정보 공개 시점마다 재계획 · 확정 · 실행)
     instance_sets.py       실험 인스턴스 세트 정의 (5시간: 균형 27 + 극단 16 · 10시간: 균형 18 + 대규모 6 + 몰림 20 · 적하 중심 10시간 36)
     nbchart.py             휴리스틱 결과를 노트북 시각화 셀로 그리기 (노트북 원본 차트 카드)
   experiments/run_experiments.py  비교 실험 일괄 실행 (소형 · 부하 격자 · 실데이터)
   experiments/run_rolling.py      롤링 호라이즌 실험 (AGV 정보 시간 H × 부하, --set 으로 실험 세트)
   experiments/make_instance_sets.py  실험 세트 파일 만들기 (data/instance_sets/<세트>/)
+  experiments/make_record_sets.py    지금 실험 세트 exp2026 만들기 (작업 레코드 → data/instance_sets/exp2026_*/, Mac)
   tests/test_pipeline.py   전 구간 점검
   tests/test_rules.py      휴리스틱 제약·규칙 점검
 ```

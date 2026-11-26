@@ -14,19 +14,21 @@
 
 방법 (--methods)
   roll_base     롤링 · 비교군 MIP (현재 운영: 지원 없음, rehandle 은 본 작업 안)   [--mip]
-  roll_nohelp   롤링 · 지원 없음 (rehandle 은 원래 크레인이) ← 기준
-  roll_v2       롤링 · Window–Slack ver2
+  roll_nohelp   롤링 · 고정 순서 · 협업 없음 (정해진 순서 그대로, rehandle 은 원래 크레인이, 시각만 계산) ← 기준
   roll_coop     롤링 · 협업 MIP (재계획마다 --replan-time 초)            [--mip]
-  full_nohelp   정보 다 아는 정적 · 지원 없음
-  full_v2       정보 다 아는 정적 · Window–Slack ver2 (같은 H 규칙)
+  full_nohelp   정보 다 아는 정적 · 고정 순서 · 협업 없음 (= 규칙 기반 지역탐색의 초기해)
   full_coop     정보 다 아는 정적 · 협업 MIP (같은 H 규칙) = 상한(최선)   [--mip]
   full_base     정보 다 아는 정적 · 비교군 MIP                              [--mip]
+  실험 MIP A ~ D (docs/experiment_mip_spec.html 2.2, 2026-11-26 추가 키):
+    A = full_coopoff · roll_coopoff (협업 MIP 지원 끔)   B = full_coop · roll_coop
+    C = full_swaponly · roll_swaponly (교환만)          D = full_swap · roll_swap      A0 = full_base · roll_base
 
 현실적인 세팅 (2026-11-02): 롤링은 기본 '새 정보마다' 재계획 + 작업 지시 동결(--freeze 1, --freeze-window 5분)
   + MIP 는 직전 계획을 초기해로(--no-warm-start 로 끔). --mip-only 면 MIP 네 가지(roll_base · roll_coop · full_base · full_coop)만.
   실데이터 인스턴스(--instance-files 'data/instances/*.json', 웹 '실데이터 가져오기' 로 저장한 것, --set real2026_3h · real2026_5h)는
   실제 기록(같은 구간에서 실제로 생긴 트럭 대기 · makespan)을 행마다 같이 남기고 report.md 에 '실제 기록과 비교' 표를 따로 만든다
 기본값 (2026-11-06): H = 60분 (--agv-info 60), 보완 ver 는 적하끼리도 교환 가능 (--swap-fixed-ld 로 고정)
+2026-11-26: Window–Slack v2 (roll_v2 · full_v2) 삭제. 지원 없음 기준은 '고정 순서 · 협업 없음' 디코더로 바뀜 (키 이름은 그대로)
 
 지표
   gain_vs_nohelp  (롤링 무지원 − 방법) / 롤링 무지원 × 100    지원으로 줄어든 트럭 대기
@@ -71,23 +73,30 @@ sys.path.insert(0, WEB)
 from app import generator                       # noqa: E402
 from app.schema import Params                   # noqa: E402
 from app.registry import build_registry, default_notebook_dir   # noqa: E402
+from app.methods.rolling import NOHELP_FIXED                    # noqa: E402
 
-ALL = ["roll_base", "roll_nohelp", "roll_v2", "roll_coop", "full_base", "full_nohelp", "full_v2", "full_coop"]
-KEY = {"roll_base": "rolling_baseline", "roll_nohelp": "rolling_nohelp", "roll_v2": "rolling_window_v2",
+ALL = ["roll_base", "roll_nohelp", "roll_coop", "full_base", "full_nohelp", "full_coop"]
+KEY = {"roll_base": "rolling_baseline", "roll_nohelp": "rolling_nohelp",
        "roll_coop": "rolling_coop", "full_base": "baseline",
-       "full_nohelp": "window_rule_v2", "full_v2": "window_rule_v2", "full_coop": "coop",
+       "full_nohelp": "rule_ls", "full_coop": "coop",
        # 보완 ver (본 작업 순서 교환): 협업+교환 · 교환만(지원 없음) · 롤링 협업+교환
        "roll_swap": "rolling_coop_swap", "full_swap": "coop_swap", "full_swaponly": "coop_swap",
+       # 실험 MIP A (지원 끔) · 롤링 C (교환만) — 2026-11-26
+       "full_coopoff": "coop", "roll_coopoff": "rolling_coop", "roll_swaponly": "rolling_coop_swap",
        # 규칙 기반 지역탐색 (model/heuristic_design.md): 지원 · 지원+교환 · 교환만, 정적 · 롤링
        "roll_rls": "rolling_rule_ls", "full_rls": "rule_ls",
        "roll_rlsswap": "rolling_rule_ls_swap", "full_rlsswap": "rule_ls_swap", "full_rlsswaponly": "rule_ls_swap"}
-PAIR = {"roll_base": "full_base", "roll_nohelp": "full_nohelp", "roll_v2": "full_v2", "roll_coop": "full_coop",
-        "roll_swap": "full_swap", "roll_rls": "full_rls", "roll_rlsswap": "full_rlsswap"}
+PAIR = {"roll_base": "full_base", "roll_nohelp": "full_nohelp", "roll_coop": "full_coop",
+        "roll_swap": "full_swap", "roll_rls": "full_rls", "roll_rlsswap": "full_rlsswap",
+        "roll_coopoff": "full_coopoff", "roll_swaponly": "full_swaponly"}
 MIP_ONLY = ["roll_base", "roll_coop", "full_base", "full_coop"]
-SWAP = ["roll_swap", "full_swap", "full_swaponly"]
+SWAP = ["roll_swap", "full_swap", "full_swaponly", "roll_swaponly"]
+ABCD = ["full_coopoff", "roll_coopoff"]                  # 실험 MIP A (협업 MIP 에서 지원만 끔)
+NO_ASSIST = {"full_swaponly", "full_rlsswaponly", "full_coopoff", "roll_coopoff", "roll_swaponly"}
 RLS = ["roll_rls", "full_rls", "roll_rlsswap", "full_rlsswap", "full_rlsswaponly"]
 SWAP_LIKE = set(SWAP) | {"roll_rlsswap", "full_rlsswap", "full_rlsswaponly"}
-MIP_NAMES = ("roll_coop", "roll_base", "roll_swap", "full_coop", "full_base", "full_swap", "full_swaponly")
+MIP_NAMES = ("roll_coop", "roll_base", "roll_swap", "full_coop", "full_base", "full_swap", "full_swaponly",
+             "full_coopoff", "roll_coopoff", "roll_swaponly")
 
 
 def floats(s):
@@ -157,20 +166,20 @@ def run(reg, name, inst, H, a, replan="event"):
         opt.update(replan_opts(replan))
         opt.update(total_time_limit=a.rolling_total, plan_jobs_max=a.plan_jobs,
                    freeze_tasks=a.freeze, freeze_window_min=a.freeze_window, warm_start=not a.no_warm_start)
-        if name in ("roll_coop", "roll_base", "roll_swap"):
+        if name in ("roll_coop", "roll_base", "roll_swap", "roll_coopoff", "roll_swaponly"):
             opt.update(time_limit=a.replan_time, threads=a.threads, mip_gap=0.0)
     else:
         opt.update(rh_after_arrival=True, ld_known=True, ld_lookahead_min=H)
         if name == "full_nohelp":
-            opt.update(help_go=False, help_ld=False, gap_search=False, recheck=False)
-        if name in ("full_coop", "full_base", "full_swap", "full_swaponly"):
+            opt.update(NOHELP_FIXED)                     # 규칙 LS 에서 지원 · 탐색을 끔 = 고정 순서 · 협업 없음
+        if name in ("full_coop", "full_base", "full_swap", "full_swaponly", "full_coopoff"):
             opt.update(time_limit=a.mip_time, threads=a.threads, mip_gap=0.0)
-        if name in ("full_swaponly", "full_rlsswaponly"):
-            opt.update(allow_assist=False)
         if name in ("full_rls", "full_rlsswap", "full_rlsswaponly"):
             opt.update(time_limit=a.rls_time)
     if name in ("roll_rls", "roll_rlsswap"):
         opt.update(time_limit=a.rls_replan_time)
+    if name in NO_ASSIST:
+        opt.update(allow_assist=False)
     if name in SWAP_LIKE:
         opt.update(swap_window=a.swap_window, swap_fixed_ld=a.swap_fixed_ld, swap_fixed_ds=a.swap_fixed_ds)
     t = time.time()
@@ -230,7 +239,7 @@ def actual_of(inst):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--methods", default=None, help="쉼표 구분. 기본: roll_nohelp,roll_v2,full_v2 (+ --mip 이면 roll_coop,full_coop)")
+    ap.add_argument("--methods", default=None, help="쉼표 구분. 기본: roll_nohelp,full_nohelp,roll_rls,full_rls (+ --mip 이면 roll_base,roll_coop,full_base,full_coop)")
     ap.add_argument("--mip", action="store_true")
     ap.add_argument("--mip-only", action="store_true", help="MIP 네 가지만: 롤링 비교군 · 롤링 협업 · 정적 비교군 · 정적 협업")
     ap.add_argument("--swap", action="store_true",
@@ -256,7 +265,7 @@ def main():
     ap.add_argument("--jobs", default="8,12,8,8",
                     help="DS,LD,GI,GO 개수. 기본 8,12,8,8 (SC 20개 × 400 s ≈ 2.2시간: H 를 바꿔 볼 만큼 긴 구간). 빈칸이면 프리셋 그대로")
     ap.add_argument("--set", default="", help="실험 인스턴스 세트 (예: rolling5h = 5시간 균형 27 + 극단 16). 주면 생성 옵션은 무시")
-    ap.add_argument("--set-group", default="", help="세트 중 한 묶음만: 균형 | 극단")
+    ap.add_argument("--set-group", default="", help="세트 중 한 묶음만: 균형 | 극단 (합성) · L1 | L2 | L3 | L4 | R (real2026 · exp2026) · Q (exp2026 한가한 달)")
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--seed0", type=int, default=2000)
     ap.add_argument("--sc-gaps", default="400")
@@ -278,14 +287,14 @@ def main():
     a = ap.parse_args()
 
     methods = strs(a.methods) if a.methods else (MIP_ONLY if a.mip_only else (
-        ["roll_nohelp", "roll_v2", "full_nohelp", "full_v2"] + (["roll_base", "roll_coop", "full_base", "full_coop"] if a.mip else [])))
+        ["roll_nohelp", "full_nohelp", "roll_rls", "full_rls"] + (["roll_base", "roll_coop", "full_base", "full_coop"] if a.mip else [])))
     if a.swap and not a.methods:
         methods += [m for m in SWAP if m not in methods]
     if a.rls and not a.methods:
         methods += [m for m in RLS if m not in methods]
-    bad = [m for m in methods if m not in ALL + SWAP + RLS]
+    bad = [m for m in methods if m not in ALL + SWAP + RLS + ABCD]
     if bad:
-        sys.exit(f"알 수 없는 방법: {bad} (가능: {ALL + SWAP + RLS})")
+        sys.exit(f"알 수 없는 방법: {bad} (가능: {ALL + SWAP + RLS + ABCD})")
     reg = build_registry(a.notebooks)
     os.makedirs(os.path.join(a.out, "instances"), exist_ok=True)
     with open(os.path.join(a.out, "config.json"), "w", encoding="utf-8") as f:
