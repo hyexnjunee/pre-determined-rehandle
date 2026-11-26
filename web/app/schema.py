@@ -29,6 +29,8 @@ JSON 예시
 - r_c   : 그 작업 전에 치워야 할 컨테이너 수 (LD, GO 만)
 - rh_d  : rehandle 별 내려놓을 bay (비우면 같은 bay 에서 옮기는 제자리 rehandle)
 - a     : 작업 가능 시각 (GO 는 트럭 도착 시각). 비우면 params.default_ready
+- type "BK" (2026-11-26): 모형 밖 크레인 이동 = 크레인을 쓸 수 없는 시간. 본 작업에 안 붙은 AH · RH, BTB(MO · MI) 를
+  실제 기록대로 bay → to 로 옮기고 처리시간 p. 정해진 순서의 실제 자리에 두고 a(실제 시작) 이후, 트럭 대기 없음. 두 크레인 어디에나.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ from typing import Any
 SC_TYPES = ("DS", "LD")
 LC_TYPES = ("GI", "GO")
 RH_TYPES = ("LD", "GO")          # rehandle 이 붙을 수 있는 작업
+BK_TYPE = "BK"                   # 크레인을 쓸 수 없는 시간 (모형 밖 크레인 이동, 트럭 대기 없음)
 CRANES = ("SC", "LC")
 
 _ID_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -77,6 +80,8 @@ class Job:
     r_c: int = 0
     rh_d: list[int] | None = None
     a: float | None = None
+    to: int | None = None        # BK 만: 내려놓는 bay (0 = 해측 TP, n_bay+1 = 육측 TP)
+    p: float | None = None       # BK 만: 처리시간 (실제 기록)
 
 
 @dataclass
@@ -94,7 +99,13 @@ class Instance:
 
     # -- 직렬화 -------------------------------------------------------------
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        for key in ("seq_sc", "seq_lc"):           # BK 전용 칸은 값이 있을 때만 (예전 인스턴스 JSON 그대로)
+            for j in d[key]:
+                for f in ("to", "p"):
+                    if j.get(f) is None:
+                        j.pop(f, None)
+        return d
 
     def to_json(self, indent: int = 2) -> str:
         return json.dumps(self.to_dict(), indent=indent, ensure_ascii=False)
@@ -113,7 +124,12 @@ class Instance:
                 r["bay"] = int(r.get("bay") or 0)
                 a = r.get("a")
                 r["a"] = None if a in (None, "") else float(a)
-                out.append(Job(**{k: r[k] for k in ("id", "type", "bay", "r_c", "rh_d", "a") if k in r}))
+                for f in ("to", "p"):
+                    if r.get(f) in ("", None):
+                        r.pop(f, None)
+                    else:
+                        r[f] = int(r[f]) if f == "to" else float(r[f])
+                out.append(Job(**{k: r[k] for k in ("id", "type", "bay", "r_c", "rh_d", "a", "to", "p") if k in r}))
             return out
 
         known_p = {k: v for k, v in (data.get("params") or {}).items()
@@ -143,6 +159,9 @@ class Instance:
 
     def ready(self, j: Job) -> float:
         return self.params.default_ready if j.a is None else j.a
+
+    def num_blocked(self) -> int:
+        return sum(1 for j in self.jobs() if j.type == BK_TYPE)
 
     def counts(self) -> dict[str, int]:
         c = {t: 0 for t in SC_TYPES + LC_TYPES}
@@ -199,9 +218,17 @@ def validate(inst: Instance) -> dict[str, list[str]]:
             if j.id in seen:
                 errors.append(f"{tag}: id 중복")
             seen.add(j.id)
-            if j.type not in allowed:
+            if j.type == BK_TYPE:
+                if j.to is None or not (0 <= int(j.to) <= n + 1):
+                    errors.append(f"{tag}: BK 의 to={j.to} 가 0 ~ {n + 1} 밖입니다.")
+                if j.p is None or float(j.p) <= 0:
+                    errors.append(f"{tag}: BK 의 처리시간 p 는 0 보다 커야 합니다.")
+            elif j.type not in allowed:
                 errors.append(f"{tag}: {crane} 는 {'/'.join(allowed)} 작업만 수행합니다 (지금 {j.type}).")
-            if not (1 <= int(j.bay) <= n):
+            if j.type == BK_TYPE:
+                if not (0 <= int(j.bay) <= n + 1):
+                    errors.append(f"{tag}: BK 의 bay={j.bay} 가 0 ~ {n + 1} 밖입니다.")
+            elif not (1 <= int(j.bay) <= n):
                 errors.append(f"{tag}: bay={j.bay} 가 야드 범위 1~{n} 밖입니다.")
             if j.r_c < 0:
                 errors.append(f"{tag}: r_c 는 0 이상이어야 합니다.")
@@ -225,7 +252,7 @@ def validate(inst: Instance) -> dict[str, list[str]]:
                       + ", ".join(sorted(clash)))
     if not errors and inst.num_rehandles() == 0:
         warnings.append("rehandle 이 하나도 없습니다. 두 모델 결과가 같게 나옵니다.")
-    if inst.num_jobs() + inst.num_rehandles() > 60:
+    if inst.num_jobs() + inst.num_rehandles() > 60:  # (BK 포함)
         warnings.append("작업 + rehandle 이 60개를 넘습니다. 협업 모델은 순서 변수가 "
                         "rehandle 수 × 작업 수로 늘어나 오래 걸릴 수 있습니다.")
     return {"errors": errors, "warnings": warnings}

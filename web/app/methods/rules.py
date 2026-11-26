@@ -47,18 +47,27 @@ class Task:
     hi: int = 0
 
 
-def tasks_of(inst: Instance, split: bool, rh_after_arrival: bool = False, ld_lookahead: float | None = None):
-    """rh_after_arrival=True 면 RH 시작 가능 시각 = 그 본 작업의 트럭 도착 a (노트북 RH_AFTER_ARRIVAL).
-    ld_lookahead=H(초) 면 적하(LD) RH 는 max(0, a − H) (노트북 LD_LOOKAHEAD, AGV 도착을 H 전부터 앎)."""
+def tasks_of(inst: Instance, split: bool, ld_lookahead: float | None = None):
+    """rehandle 시작 가능 시각 (데이터 사용 규칙, 노트북과 같음 · 2026-11-26 고정):
+    적하(LD) = max(0, a − H) (AGV 정보를 H 초 전부터 앎, ld_lookahead = H, None 은 0),
+    반출(GO) = a (외부트럭 도착 = 서비스 요청 뒤)."""
+    H = float(ld_lookahead or 0)
 
     def rh_ready(job):
-        if job.type == "LD" and ld_lookahead is not None:
-            return max(0.0, inst.ready(job) - float(ld_lookahead))
-        return inst.ready(job) if rh_after_arrival else 0
+        if job.type == "LD":
+            return max(0.0, inst.ready(job) - H)
+        return inst.ready(job)
     p, land = inst.params, inst.block.n_bay + 1
     tasks, seqs, prec = {}, {"SC": [], "LC": []}, []
     for crane, jobs in (("SC", inst.seq_sc), ("LC", inst.seq_lc)):
         for job in jobs:
+            if job.type == "BK":
+                # 크레인을 쓸 수 없는 시간 (모형 밖 이동): bay → to, 실제 처리시간, 실제 시작 이후, 트럭 대기 없음
+                o, d = int(job.bay), int(job.to)
+                tasks[job.id] = Task(job.id, crane, o, d, float(job.p), inst.ready(job), "BK",
+                                     lo=min(o, d), hi=max(o, d))
+                seqs[crane].append(job.id)
+                continue
             o, d = ((0, job.bay) if job.type == "DS" else
                     (land, job.bay) if job.type == "GI" else
                     (job.bay, 0) if job.type == "LD" else (job.bay, land))
@@ -102,6 +111,8 @@ def etd(i: Task, j: Task, crane: str, p):
 
 
 def conflict(i: Task, j: Task, crane: str, p):
+    if i.type == "BK" or j.type == "BK":
+        return False          # BK = 그 크레인을 쓸 수 없는 시간: 상대 크레인과 간섭 계산은 안 함 (노트북 Theta 와 같음)
     return (i.hi + p.safety_margin + 1 > j.lo if crane == "SC"
             else i.lo - p.safety_margin - 1 < j.hi)
 
@@ -170,7 +181,7 @@ def objective(inst, tasks, starts, name):
     if name == "makespan":
         return span
     return sum(starts[t]+(inst.params.pick if q.type in ("DS","GI") else q.duration)-q.ready
-               for t,q in tasks.items() if q.type!="RH" and (name=="truck_wait" or q.type=="GO")) + .001*span
+               for t,q in tasks.items() if q.type not in ("RH","BK") and (name=="truck_wait" or q.type=="GO")) + .001*span
 
 
 def verify(inst, tasks, seqs, prec, starts, split, swap=None):
@@ -211,7 +222,9 @@ def verify(inst, tasks, seqs, prec, starts, split, swap=None):
             for ia, ta in enumerate(mains):
                 for tb in mains[ia+1:]:
                     if pos[ta] > pos[tb]:                       # 원래 tb 가 앞인데 ta 가 먼저
-                        if tasks[ta].type in fixed and tasks[tb].type in fixed:
+                        if "BK" in (tasks[ta].type, tasks[tb].type):
+                            errors.append(f"BK order {tb}/{ta}")    # 크레인을 쓸 수 없는 시간은 자리 고정
+                        elif tasks[ta].type in fixed and tasks[tb].type in fixed:
                             errors.append(f"fixed order {tb}/{ta}")
                         elif K is not None and pos[ta]-pos[tb] > K:
                             errors.append(f"swap window {tb}/{ta}")
@@ -276,12 +289,11 @@ class PriorityRule(Method):
         name = options.get("objective", "truck_wait")
         if name not in ("makespan","truck_wait","go_wait"):
             raise ValueError("invalid objective")
-        rh_arr = bool(options.get("rh_after_arrival", True)) if self.split else False
         ld_h = None
         if self.split:
             from .coop import ld_lookahead_seconds
             ld_h = ld_lookahead_seconds(options)   # 협업 MIP 와 같은 기본 (적하 AGV 60분 전부터 앎)
-        tasks, seqs, prec = tasks_of(inst,self.split,rh_arr,ld_h)
+        tasks, seqs, prec = tasks_of(inst,self.split,ld_h)
         starts = (initial_schedule(inst,tasks,seqs,prec,name,self.rule) if self.split
                   else decode(inst,tasks,seqs,prec,self.rule))
         if starts is None:
@@ -340,7 +352,7 @@ class PriorityRule(Method):
         for t,q in tasks.items():
             st=starts[t]
             res.schedule.append(ScheduleEntry(task=t,crane=assigned[t],o=q.o,d=q.d,
-                start=st,end=st+q.duration,duration=q.duration,kind="RH" if q.type=="RH" else "main",
+                start=st,end=st+q.duration,duration=q.duration,kind="RH" if q.type=="RH" else ("BK" if q.type=="BK" else "main"),
                 job_type=q.type,parent=q.parent,home=q.home,assisted=assigned[t]!=q.home,
                 rh_time=q.rh_time,ready=q.ready,
                 truck_out=st+(inst.params.pick if q.type in ("DS","GI") else q.duration)))
@@ -352,8 +364,7 @@ class PriorityRule(Method):
                            comparison_reference="coop" if self.split else "baseline",
                            home_rh_fixed=True if self.split else None,
                            go_only=bool(options.get("go_only",True)) if self.split else None,
-                           no_delay=bool(options.get("no_delay",False)) if self.split else None,
-                           rh_after_arrival=rh_arr if self.split else None)
+                           no_delay=bool(options.get("no_delay",False)) if self.split else None)
         if self.split:
             res.metrics["ld_lookahead"] = ld_h
         res.notes.append("논문 priority 아이디어를 노트북 ETD 제약에 적용한 변형. 논문 시뮬레이터/두 룰 조합의 재현이 아닙니다.")
@@ -361,8 +372,7 @@ class PriorityRule(Method):
         if self.split:
             res.notes.append("초기해는 독립 RH LonRem 스케줄과 baseline LonRem을 RH로 분해한 스케줄 중 목적값이 좋은 제약 검증 해를 선택. MIP를 사용하지 않음.")
             res.notes.append("GO-only 기본: GO RH만 재배치, LD RH는 원래 크레인. no-delay 선택 시 초기 무지원 LonRem 스케줄의 모든 SC 본 작업 시작보다 늦어지는 후보 제외.")
-            res.notes.append("원래 크레인 RH는 직전 본 작업 이후. " + ("RH 는 트럭 도착 뒤에만 시작 (협업 노트북 RH_AFTER_ARRIVAL=True 와 같은 조건)." if rh_arr else
-                             "RH release=0 (트럭 도착 전에도 가능, 협업 노트북 RH_AFTER_ARRIVAL=False 와 같은 조건)."))
+            res.notes.append("원래 크레인 RH는 직전 본 작업 이후. 적하 RH 는 AGV 도착 H 전부터, 반출 RH 는 외부트럭 도착(요청) 뒤 (협업 노트북과 같은 규칙).")
         print(f"[{self.key}] {res.status} objective={res.objective:.6f}, trials={trials}, accepted={accepted}")
         return res.finalize(t_hat=float(inst.params.t_hat))
 
@@ -383,6 +393,4 @@ class AssistRule(PriorityRule):
         "passes":{"type":"number","default":3,"label":"최대 개선 횟수"},
         "go_only":{"type":"checkbox","default":True,"label":"GO RH만 재할당 (끄면 LD도 허용)"},
         "no_delay":{"type":"checkbox","default":False,"label":"SC 본 작업 무지연 (초기 무지원 룰 스케줄 기준)"},
-        "rh_after_arrival":{"type":"checkbox","default":True,"label":"rehandle 은 트럭 도착 뒤에만 시작 (RH_AFTER_ARRIVAL)"},
-        "ld_known":{"type":"checkbox","default":True,"label":"적하(LD) rehandle 은 AGV 도착 H분 전부터 미리 가능 (LD_LOOKAHEAD, 기본 켬)"},
-        "ld_lookahead_min":{"type":"number","default":60,"label":"H: AGV 도착을 미리 아는 시간 (분, 기본 60)"}}
+        "ld_lookahead_min":{"type":"number","default":60,"label":"H: AGV 정보를 미리 아는 시간 (분) — 적하 rehandle 은 AGV 도착 H분 전부터 (0 = 도착 뒤). 반출 rehandle 은 외부트럭 도착(서비스 요청) 뒤 — 고정"}}

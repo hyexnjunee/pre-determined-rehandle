@@ -261,10 +261,25 @@ def _profile_arrivals(n: int, weights: list[float], T: float, rng) -> list[float
 
 
 SETS = {
+    # 같은 63구간 + 크레인을 쓸 수 없는 시간 BK (2026-11-26): 모형 밖 크레인 이동(본 작업에 안 붙은 AH · RH, BTB MO · MI)을 실제 기록대로
+    "exp2026u_3h": {
+        "title": "지금 실험 · 3시간 · 크레인 쓸 수 없는 시간 포함 (exp2026u)",
+        "note": "exp2026_3h 와 같은 63구간에, 그 크레인이 구간 안에서 한 모형 밖 이동 — 본 작업에 안 붙은 AH · RH(사전 작업 · 정리), "
+                "BTB(MO · MI) — 을 BK 작업으로 넣은 판. BK 는 정해진 순서의 실제 자리, 실제 시작 이후, 실제 처리시간, 트럭 대기 없음 "
+                "→ 크레인 여유를 실제에 가깝게. exp2026 과 짝으로 비교.",
+        "specs": None, "files_only": True, "T": 3 * 3600.0, "tag": "exp3hu", "current": True,
+        "experiments": "E1 정적 S0 · E2 롤링 S1 · S2 · E3 — exp2026_3h 와 짝",
+    },
+    "exp2026u_5h": {
+        "title": "지금 실험 · 5시간 · 크레인 쓸 수 없는 시간 포함 (exp2026u)",
+        "note": "exp2026u_3h 와 같은 구간의 앞뒤를 1시간씩 넓힌 5시간 인스턴스.",
+        "specs": None, "files_only": True, "T": 5 * 3600.0, "tag": "exp5hu", "current": True,
+        "experiments": "E2 롤링 S1 · S2 — exp2026_5h 와 짝",
+    },
     # 지금 실험 세트 (2026-11-26): 작업 레코드(analysis/job_records)에서 만든 실데이터. 웹 '실험 세트' 맨 앞 탭.
     # 동원 파생물이라 GitHub 에 없음 → Mac 에서 web/experiments/make_record_sets.py all → 서버로 rsync (SERVER.md 8절)
     "exp2026_3h": {
-        "title": "지금 실험 · 작업 레코드 3시간 (exp2026)",
+        "title": "지금 실험 · 3시간 · 본 작업만 (exp2026, 비교용)",
         "note": "바쁜 달 2026-07 ~ 09 에서 고른 51구간 (L1 적하 밀림 + LC 여유 · L2 적하 리핸들 집중 · L3 둘 다 바쁨 · L4 평상시 · R 무작위) "
                 "+ 한가한 달 2026-04 ~ 05 대조 Q 12구간. 작업 레코드 기준: AGV 준비 = 실제 도착, 트럭 = 요청, "
                 "작업마다 q · a · r · a_known 저장 (S0 · S1 · S2). 실제 기록 대비 = Σ(c − a), 논문 지표 Σ(c − q) 도 meta 에.",
@@ -272,7 +287,7 @@ SETS = {
         "experiments": "E1 정적 S0 (A0 · A · B · C · D) · E2 롤링 S1 · S2 · E3 크기별 측정",
     },
     "exp2026_5h": {
-        "title": "지금 실험 · 작업 레코드 5시간 (exp2026)",
+        "title": "지금 실험 · 5시간 · 본 작업만 (exp2026, 비교용)",
         "note": "exp2026_3h 와 같은 구간의 앞뒤를 1시간씩 넓힌 5시간 인스턴스 (롤링에서 구간 길이 효과를 짝으로 비교).",
         "specs": None, "files_only": True, "T": 5 * 3600.0, "tag": "exp5h", "current": True,
         "experiments": "E2 롤링 S1 · S2 (3시간과 짝)",
@@ -394,18 +409,20 @@ def stats(inst: Instance) -> dict:
             t0 += 900
         out["rho_peak_" + c.lower()] = round(best, 2)
         hist = [0] * nh
-        for a, _w in arr:
-            hist[min(nh - 1, int(a // 3600))] += 1
+        for t in seq:                              # 트럭 · AGV 도착만 (BK = 크레인을 쓸 수 없는 시간은 빼고)
+            if tasks[t].type != "BK":
+                hist[min(nh - 1, int(tasks[t].ready // 3600))] += 1
         out["hist_" + c.lower()] = hist
     cnt = inst.counts()
     return {
         "n_ds": cnt.get("DS", 0), "n_ld": cnt.get("LD", 0), "n_gi": cnt.get("GI", 0), "n_go": cnt.get("GO", 0),
         "rh_ld": sum(j.r_c for j in inst.seq_sc if j.type == "LD"),
         "rh_go": sum(j.r_c for j in inst.seq_lc if j.type == "GO"),
+        "n_bk_sc": sum(1 for j in inst.seq_sc if j.type == "BK"), "n_bk_lc": sum(1 for j in inst.seq_lc if j.type == "BK"),
         **out,
         "ld_share": round(cnt.get("LD", 0) / max(1, cnt.get("LD", 0) + cnt.get("DS", 0)), 2),
         "hours": round(T / 3600, 1),
-        "last_arrival_h": round(max(inst.ready(j) for j in inst.jobs()) / 3600, 2),
+        "last_arrival_h": round(max([inst.ready(j) for j in inst.jobs() if j.type != "BK"] or [0]) / 3600, 2),
     }
 
 

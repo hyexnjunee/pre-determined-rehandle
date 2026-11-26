@@ -64,6 +64,8 @@ def seq_literal(name: str, jobs: list[Job], inst: Instance) -> str:
     lines = [f"{name} = {{"]
     for j in jobs:
         parts = [f"'type': {j.type!r}", f"'bay': {int(j.bay)}"]
+        if j.type == "BK":                         # 크레인을 쓸 수 없는 시간: bay → to, 처리시간 p
+            parts += [f"'to': {int(j.to)}", f"'p': {num(j.p)}"]
         if j.r_c:
             parts.append(f"'r_c': {int(j.r_c)}")
             if j.rh_d and len(j.rh_d) == j.r_c:

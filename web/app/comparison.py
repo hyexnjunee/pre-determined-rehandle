@@ -10,13 +10,9 @@ def comparison_metrics(result, results):
     if result.objective_name != ref.objective_name:
         return {}
     la, lb = m.get("ld_lookahead"), ref.metrics.get("ld_lookahead")
-    if ("ld_lookahead" in m or "ld_lookahead" in ref.metrics) and la != lb:
+    if ("ld_lookahead" in m or "ld_lookahead" in ref.metrics) and float(la or 0) != float(lb or 0):
         return {"comparison_note": f"적하 rehandle 사전 정보가 다름 (이 방법 LD_LOOKAHEAD={la}, {key} LD_LOOKAHEAD={lb}) "
                                    "— MIP 대비 값을 계산하지 않음"}
-    ra, rb = m.get("rh_after_arrival"), ref.metrics.get("rh_after_arrival")
-    if ra is not None and rb is not None and bool(ra) != bool(rb):
-        return {"comparison_note": f"rehandle 시작 조건이 다름 (이 방법 RH_AFTER_ARRIVAL={bool(ra)}, "
-                                   f"{key} RH_AFTER_ARRIVAL={bool(rb)}) — MIP 대비 값을 계산하지 않음"}
     diff = result.objective-ref.objective
     deviation = 100*diff/abs(ref.objective) if abs(ref.objective)>1e-9 else (0. if abs(diff)<1e-9 else None)
     bound = ref.best_bound

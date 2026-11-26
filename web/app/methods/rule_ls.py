@@ -67,7 +67,7 @@ class _Search:
                 self.pi[j.id] = k
         w = {}
         for t, q in tasks.items():
-            if q.type == "RH":
+            if q.type in ("RH", "BK"):                # BK = 크레인을 쓸 수 없는 시간, 트럭 대기 없음
                 w[t] = 0.0
             elif name == "go_wait":
                 w[t] = 1.0 if q.type == "GO" else 0.0
@@ -247,6 +247,8 @@ class _Search:
             return False
         if ta.type in s["fixed"] and tb.type in s["fixed"]:
             return False
+        if "BK" in (ta.type, tb.type):                     # 크레인을 쓸 수 없는 시간은 자리 고정
+            return False
         return a not in s["locked"] and b not in s["locked"]
 
     def _block(self, seq, k):
@@ -355,11 +357,9 @@ class RuleLocalSearch(Method):
                    "상위 몇 개만 정확히 계산해 가장 좋은 수를 둔다. 간섭 순서(z) · 시작 시각(s)은 디코더가 정함.")
     options = {
         "time_limit": {"type": "number", "default": 10, "label": "휴리스틱 제한 (s)"},
-        "rh_after_arrival": {"type": "checkbox", "default": True,
-                             "label": "rehandle 은 트럭 도착 뒤에만 시작 (RH_AFTER_ARRIVAL)"},
-        "ld_known": {"type": "checkbox", "default": True,
-                     "label": "적하(LD) rehandle 은 AGV 도착 H분 전부터 미리 가능 (LD_LOOKAHEAD, 기본 켬)"},
-        "ld_lookahead_min": {"type": "number", "default": 60, "label": "H: AGV 도착을 미리 아는 시간 (분, 기본 60)"},
+        "ld_lookahead_min": {"type": "number", "default": 60,
+                             "label": "H: AGV 정보를 미리 아는 시간 (분) — 적하 rehandle 은 AGV 도착 H분 전부터 (0 = 도착 뒤). "
+                                      "반출 rehandle 은 외부트럭 도착(서비스 요청) 뒤 — 고정"},
         "allow_assist": {"type": "checkbox", "default": True, "label": "반대편 크레인 지원 (x · y)"},
         "help_go": {"type": "checkbox", "default": True, "label": "반출(GO) rehandle 지원 (SC 가 LC 를 도움)"},
         "help_ld": {"type": "checkbox", "default": True, "label": "적하(LD) rehandle 지원 (LC 가 SC 를 도움)"},
@@ -387,7 +387,6 @@ class RuleLocalSearch(Method):
         if name not in ("makespan", "truck_wait", "go_wait"):
             raise ValueError("invalid objective")
         from .coop import ld_lookahead_seconds
-        rh_arr = bool(options.get("rh_after_arrival", True))
         ld_h = ld_lookahead_seconds(options)
         limit = max(.05, float(options.get("time_limit", 10) or 10))
         M = max(1, int(float(options.get("candidates", 10) or 10)))
@@ -395,7 +394,7 @@ class RuleLocalSearch(Method):
         allow = bool(options.get("allow_assist", True))
         types = {t for t, k in (("GO", "help_go"), ("LD", "help_ld")) if options.get(k, True)}
         swap_cfg = self.swap_config(options)
-        tasks, seqs0, prec = tasks_of(inst, True, rh_arr, ld_h)
+        tasks, seqs0, prec = tasks_of(inst, True, ld_h)
         S = _Search(inst, tasks, prec, name, bool(options.get("rollout", True)), swap_cfg, allow, types,
                     max(1, int(float(options.get("max_slots", 4) or 4))))
         S.deadline = t0 + limit * 1.5
@@ -482,7 +481,7 @@ class RuleLocalSearch(Method):
             s_ = st[t]
             res.schedule.append(ScheduleEntry(
                 task=t, crane=assigned[t], o=q.o, d=q.d, start=s_, end=s_ + q.duration,
-                duration=q.duration, kind="RH" if q.type == "RH" else "main",
+                duration=q.duration, kind="RH" if q.type == "RH" else ("BK" if q.type == "BK" else "main"),
                 job_type=q.type, parent=q.parent, home=q.home, assisted=assigned[t] != q.home,
                 ready=q.ready, truck_out=s_ + (p.pick if q.type in ("DS", "GI") else q.duration)))
         res.status = "CANCELLED" if nbrunner.cancelled() else "HEURISTIC"
@@ -500,7 +499,7 @@ class RuleLocalSearch(Method):
         res.metrics.update(
             n_rehandles=inst.num_rehandles(), constraint_verified=True,
             comparison_reference="coop_swap" if self.swap else "coop",
-            rh_after_arrival=rh_arr, ld_lookahead=ld_h, home_rh_fixed=True,
+            ld_lookahead=ld_h, home_rh_fixed=True,
             allow_assist=allow, no_help_objective=round(val0, 4), start_from="고정 순서 · 협업 없음",
             ls_moves=dict(moves), ls_iterations=sum(moves.values()), ils_rounds=n_round,
             candidate_evaluations=S.evals, n_swaps=inv, n_swaps_ld=inv_ld,

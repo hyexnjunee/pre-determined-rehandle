@@ -125,7 +125,12 @@ K = 0 이면 협업 모델과 같은 값. `반대편 크레인 지원 허용` �
 실험: `run_rolling.py --swap [--swap-window K] [--swap-fixed-ld] [--swap-fixed-ds]` → `full_swap` · `full_swaponly` · `roll_swap`.
 롤링판은 원래 크레인이 rehandle 을 이미 시작한 본 작업을 다음 재계획에서 맨 앞에 두고 교환하지 않는다 (`SWAP_LOCKED`, 2026-11-06 (3) — 이전엔 최종 검사 실패로 ERROR).
 
-### 지금 실험 세트 exp2026 (2026-11-26)
+### 지금 실험 세트 exp2026u (주) · exp2026 (비교) (2026-11-26)
+
+**exp2026u** = 아래 exp2026 과 같은 63구간에 **크레인을 쓸 수 없는 시간 BK** 를 넣은 판 (주 실험, 웹 기본 탭).
+BK 는 새 작업 유형 (`schema.py` `type: "BK"`, `to`, `p`): 그 크레인이 구간 안에서 한 모형 밖 이동 — 본 작업에 안 붙은 AH · RH, BTB MO · MI —
+을 실제 기록대로. 정해진 순서의 실제 자리(교환 안 함) · 실제 시작 이후 · 실제 처리시간 · 트럭 대기 없음 · 상대 크레인과 간섭 계산 안 함.
+노트북 세 개 · 디코더 · 규칙 LS · 롤링(BK 는 처음부터 앎, 계획 범위 12개는 본 작업만 셈) · Gantt(회색 막대) 모두 지원. BK 가 없으면 예전과 같음.
 
 `exp2026_3h` · `exp2026_5h` = 작업 레코드(`analysis/job_records`)로 만든 63구간 × 3 · 5시간. 바쁜 달 2026-07 ~ 09 에서 L1 9 · L2 10 · L3 10 · L4 10 · R 12,
 한가한 달 2026-04 ~ 05 대조 Q 12. AGV 준비 = 실제 도착, 트럭 = 요청, 작업마다 q · a · r · a_known 을 `meta.timing` 에 (S0 · S1 · S2).
@@ -173,12 +178,10 @@ class MyModel(NotebookModel):
 Window–Slack 규칙(`window_rule` · `window_rule_v2` · `rolling_window_v2`)은 2026-11-26 에 뺐다 (코드는 git 기록에 남음).
 시각 계산 디코더는 `app/methods/decoder.py` 로 옮겼다 (결과 같음).
 
-`coop`·`coop_swap`·`rule_ls` 의 "rehandle 은 트럭 도착 뒤에만 시작" (`RH_AFTER_ARRIVAL`) 은 기본 켬이다.
-켠 상태가 다르면 "MIP 대비" 칸에 "조건 다름" 으로 표시하고 값을 계산하지 않는다.
-같은 세 모델(과 보완 ver · RH+LonRem)에 "적하(LD) rehandle 은 AGV 도착 H분 전부터 미리 가능" (`LD_LOOKAHEAD`) 옵션이 있고,
-**기본 켬 · H 60분** 이다 (2026-11-06 (2) 부터. AGV 는 미리 배차되므로 따로 체크할 필요 없게). 끄면 적하 rehandle 도 트럭 도착 뒤.
-반출은 외부트럭 도착을 모른다고 보고 트럭 도착 뒤에만 한다. 실험용 인스턴스는 생성기 "적하 rehandle 실험값" (실데이터는 LD rehandle 3.5 % 로 드묾),
-실험 스크립트는 `--preset ld` (H 기본 60분, `--ld-lookahead 30` 으로 바꾸거나 `--no-ld-lookahead` 로 끔).
+**rehandle 시작 가능 시각은 데이터 사용 규칙으로 고정** (2026-11-26, 옵션 없음): 반출(GO) rehandle 은 외부트럭이 도착해야 한다
+(외부트럭 도착 = 데이터의 서비스 요청 시각 REQ_DT). 적하(LD) rehandle 은 AGV 정보를 미리 알기 때문에 AGV 도착 H분 전부터 할 수 있다.
+남은 옵션은 H 하나 (`H: AGV 정보를 미리 아는 시간`, 기본 60분, 0 = 도착 뒤, 노트북 `LD_LOOKAHEAD`). H 가 다르면 "MIP 대비" 칸에 "조건 다름" 으로 표시하고 값을 계산하지 않는다. 실험용 인스턴스는 생성기 "적하 rehandle 실험값" (실데이터는 LD rehandle 3.5 % 로 드묾),
+실험 스크립트는 `--preset ld` (H 기본 60분, `--ld-lookahead 30` 으로 바꾸거나 `--ld-lookahead 0` = AGV 도착 뒤).
 공통 Gantt 에서 빨간 테두리 = 지원 크레인의 다음 자기 트럭이 이미 와 있는데 시작한 지원 rehandle (제목 줄에 개수).
 비교표의 "겹침 / 대기" 는 지원 rehandle 이 원래 크레인의 다른 작업과 동시에 진행된 시간 / 원래 크레인이 rehandle 끝나기를 기다린 시간이다.
 생성기의 "대기열 있는 보정값" 은 실데이터 보정값에서 LC 트럭 간격만 200 s 로 줄인 것 (반출 트럭이 줄 서 있는 상황).

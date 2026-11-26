@@ -350,7 +350,7 @@ mjx-container[display="true"]{margin:.4em 0 !important}
   </div>
   <div class="eq">
     <div class="head"><span class="name">시간창 · 사전 정보</span><span class="tag">코드 (9)(10)(9′)(9″)</span></div>
-    <div class="math">\[ a_i\le s_i\le b_i,\qquad a_r=\begin{cases}\max(0,\,a_{j(r)}-H) & j(r)\in M^{LD}\ (\texttt{LD_LOOKAHEAD}=H,\ \text{기본 60분})\\ a_{j(r)} & \texttt{RH_AFTER_ARRIVAL}\ (\text{반출})\end{cases} \tag{9, 10} \]</div>
+    <div class="math">\[ a_i\le s_i\le b_i,\qquad a_r=\begin{cases}\max(0,\,a_{j(r)}-H) & j(r)\in M^{LD}\ (\texttt{LD_LOOKAHEAD}=H,\ \text{기본 60분})\\ a_{j(r)} & j(r)\in M^{GO}\ (\text{반출: 외부트럭 요청 뒤, 고정})\end{cases} \tag{9, 10} \]</div>
   </div>
   <div class="eq cause">
     <div class="head"><span class="name">Rehandle → 본 작업</span><span class="tag cause">순서 고정의 원인 ②</span><span class="tag">코드 (11)</span></div>

@@ -199,36 +199,42 @@ rsync -av ~/workspace/2026/Pre-Determined_Rehandle/data/ hyeonjun@10.92.62.51:~/
 
 ## 8. 실험 세트 — 지금 실험 exp2026 (2026-11-26) · 참고 real2026 (2026-11-06)
 
-### 8.1 지금 실험: exp2026 (작업 레코드 · 바쁜 달 2026-07 ~ 09 + 한가한 달 대조)
+### 8.1 지금 실험: exp2026u (주) · exp2026 (비교) — 작업 레코드 · 바쁜 달 2026-07 ~ 09 + 한가한 달 대조
 
-63구간 × 3시간 · 5시간 = 126개 (L1 9 · L2 10 · L3 10 · L4 10 · R 12 바쁜 달, Q 12 한가한 달). 작업마다 q · a · r · a_known 포함.
+63구간 × 3시간 · 5시간 = 126개씩 (L1 9 · L2 10 · L3 10 · L4 10 · R 12 바쁜 달, Q 12 한가한 달). 작업마다 q · a · r · a_known 포함.
+- **exp2026u** (2026-11-26, 주 실험): 같은 구간에 **크레인을 쓸 수 없는 시간 BK** — 그 크레인이 구간 안에서 한 모형 밖 이동
+  (본 작업에 안 붙은 AH · RH, BTB MO · MI) — 을 실제 기록대로 넣은 판. 정해진 순서의 실제 자리 · 실제 시작 이후 · 실제 처리시간 · 트럭 대기 없음 · 간섭 계산 안 함.
+  크레인 시간의 약 29 % (3h) · 30 ~ 33 % (5h) 가 BK. 규칙 LS 점검에서 롤링 협업 없음이 실제 기록 대비 +6 % (3h) · +9 % (5h) — exp2026 은 −27 % · −29 %
+- **exp2026** (비교용): 본 작업 + 그 리핸들만. 크레인 여유가 실제보다 크다
 고른 기준과 첫 확인: `analysis/exp_sets_2026/README.md` (Mac). 동원 파생물이라 **GitHub 에 없다** → Mac 에서 만들어 rsync.
 
 ```bash
 # Mac — 세트 만들기 (analysis/job_records 필요, 약 1분) → 서버로
 cd ~/workspace/2026/Pre-Determined_Rehandle && python3 web/experiments/make_record_sets.py all
-rsync -av web/data/instance_sets/exp2026_3h web/data/instance_sets/exp2026_5h \
+rsync -av web/data/instance_sets/exp2026u_3h web/data/instance_sets/exp2026u_5h \
+      web/data/instance_sets/exp2026_3h web/data/instance_sets/exp2026_5h \
       hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/data/instance_sets/
 ```
 
-웹 실행 탭 "실험 세트" 맨 앞 탭(지금 실험)에 보인다. 실험 MIP 키 (docs/experiment_mip_spec.html 2.2):
+웹 실행 탭 "실험 세트" 의 "지금 실험" 줄에 네 세트가 보이고 exp2026u_3h 가 기본으로 열린다.
+아래 명령의 `--set exp2026u_3h` 를 `exp2026_3h` 로 바꾸면 비교판 (이름도 바꿔서). 실험 MIP 키 (docs/experiment_mip_spec.html 2.2):
 A0 `full_base` · `roll_base`, A `full_coopoff` · `roll_coopoff`, B `full_coop` · `roll_coop`, C `full_swaponly` · `roll_swaponly`, D `full_swap` · `roll_swap`.
 
 ```bash
 # 서버 — E1 정적 S0 (3시간, 적하 리핸들은 AGV 도착 30분 전부터)
-bash deploy/run_experiment.sh exp3h_E1 --set exp2026_3h --methods full_base,full_coopoff,full_coop,full_swaponly,full_swap \
+bash deploy/run_experiment.sh exp3hu_E1 --set exp2026u_3h --methods full_base,full_coopoff,full_coop,full_swaponly,full_swap \
      --agv-info 30 --swap-window 2 --workers 8 --threads 8 --mip-time 600
 # E2 롤링 S1 (H30) — 3시간 · 5시간
-bash deploy/run_experiment.sh exp3h_E2S1 --set exp2026_3h --methods roll_base,roll_coopoff,roll_coop,roll_swaponly,roll_swap \
+bash deploy/run_experiment.sh exp3hu_E2S1 --set exp2026u_3h --methods roll_base,roll_coopoff,roll_coop,roll_swaponly,roll_swap \
      --agv-info 30 --swap-window 2 --replan event --workers 8 --threads 8 --replan-time 10
-bash deploy/run_experiment.sh exp5h_E2S1 --set exp2026_5h --methods roll_base,roll_coopoff,roll_coop,roll_swaponly,roll_swap \
+bash deploy/run_experiment.sh exp5hu_E2S1 --set exp2026u_5h --methods roll_base,roll_coopoff,roll_coop,roll_swaponly,roll_swap \
      --agv-info 30 --swap-window 2 --replan event --workers 8 --threads 8 --replan-time 10
 # 휴리스틱 (solver 없음, 빠름) — 고정 순서 · 협업 없음 기준 + 규칙 LS
-bash deploy/run_experiment.sh exp3h_rls --set exp2026_3h --methods roll_nohelp,roll_rls,roll_rlsswap,full_nohelp,full_rls,full_rlsswap,full_rlsswaponly \
+bash deploy/run_experiment.sh exp3hu_rls --set exp2026u_3h --methods roll_nohelp,roll_rls,roll_rlsswap,full_nohelp,full_rls,full_rlsswap,full_rlsswaponly \
      --agv-info 30 --swap-window 2 --workers 16 --threads 1 --rls-time 60
 # E3 크기별 측정
-cd web && python experiments/bench_mip.py time --sets exp2026_3h --k 6,8,12 --windows 2 --models A0,A,B,C,D --time-limit 60 --threads 16 \
-     --out experiments/out/exp3h_E3.csv
+cd web && python experiments/bench_mip.py time --sets exp2026u_3h --k 6,8,12 --windows 2 --models A0,A,B,C,D --time-limit 60 --threads 16 \
+     --out experiments/out/exp3hu_E3.csv
 ```
 
 - 한 묶음만 먼저 (예산 확인): `--set-group L4` 또는 `R` · `Q`

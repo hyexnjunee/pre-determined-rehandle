@@ -98,6 +98,9 @@ svg .lab{fill:var(--ink);font-size:11.5px}
 <div class="key"><b>실험 세트 exp2026 (2026-11-26)</b> — 위 규칙으로 만든 지금 실험용 세트. 바쁜 달 2026-07 ~ 09 에서 L1 적하 밀림 + LC 여유 9 · L2 적하 리핸들 집중 10 ·
 L3 둘 다 바쁨 10 · L4 평상시 10 · R 무작위 12, 한가한 달 2026-04 ~ 05 대조 Q 12 = 63구간 × 3시간 · 5시간. 3시간 중앙값 n = 34 · R = 12 · T = 51 (최대 59 · 58 · 96).
 웹 '실험 세트' 맨 앞 탭, 서버는 rsync (SERVER.md 8절). 만드는 법 <code>web/experiments/make_record_sets.py all</code>, 고른 기준 <code>analysis/exp_sets_2026/README.md</code>.</div>
+<div class="key"><b>exp2026u (2026-11-26, 주 실험)</b> — 같은 63구간에 <b>크레인을 쓸 수 없는 시간 BK</b> (모형 밖 크레인 이동: 본 작업에 안 붙은 AH · RH, BTB MO · MI) 를 실제 기록대로 넣은 판.
+정해진 순서의 실제 자리 · 실제 시작 이후 · 실제 처리시간 · 트럭 대기 없음 · 간섭 계산 안 함. 크레인 시간의 약 29 % (3h) · 30 ~ 33 % (5h).
+협업 없음 일정이 실제 기록 대비 −27 % (exp2026) → +6 % (exp2026u). 3시간 B 변수 중앙값 1,869 → 2,563.</div>
 
 <h2 id="s3">3. 실험 MIP</h2>
 <h3>3.1 공통 식 (보완 ver 노트북, D 기준)</h3>
@@ -210,8 +213,8 @@ A · C (지원 없음)는 리핸들 15개 이상이어도 상위 10 %가 2초 �
 
 <h2 id="s7">7. 실험 계획과 시간 예산 (서버 16 스레드, 순차 기준 추정)</h2>
 <div class="tw"><table><thead><tr><th>실험</th><th>범위</th><th class="n">실행 수</th><th>가정</th><th class="n">예상</th></tr></thead><tbody>
-<tr><td>E1 정적 S0</td><td><b>exp2026_3h 63</b> × A0 · A · B · C · D, 1회 600초</td><td class="n">315</td><td>A0 · A · C 대부분 1분 안. B · D 는 리핸들 ≤ 10 (26개) 1분 안, 11 ~ 20 (21개) 1 ~ 600초, &gt; 20 (16개) 제한 도달</td><td class="n">6 ~ 14 시간</td></tr>
-<tr><td>E2 롤링 S1</td><td><b>exp2026_3h · 5h 126</b> × A0 · A · B · C · D</td><td class="n">630</td><td>재계획 ≈ 본 작업 수 (모형당 약 5,600번). B · D 는 재계획의 약 20 %가 10초 제한, 나머지 0.2초</td><td class="n">6 ~ 8 시간</td></tr>
+<tr><td>E1 정적 S0</td><td><b>exp2026u_3h 63</b> (비교: exp2026_3h) × A0 · A · B · C · D, 1회 600초</td><td class="n">315</td><td>A0 · A · C 대부분 1분 안. B · D 는 리핸들 ≤ 10 (26개) 1분 안, 11 ~ 20 (21개) 1 ~ 600초, &gt; 20 (16개) 제한 도달</td><td class="n">6 ~ 14 시간</td></tr>
+<tr><td>E2 롤링 S1</td><td><b>exp2026u_3h · 5h 126</b> × A0 · A · B · C · D</td><td class="n">630</td><td>재계획 ≈ 본 작업 수 (모형당 약 5,600번). B · D 는 재계획의 약 20 %가 10초 제한, 나머지 0.2초</td><td class="n">6 ~ 8 시간</td></tr>
 <tr><td>E2 롤링 S2</td><td>같음 (③ 구현 뒤)</td><td class="n">630</td><td>재계획 ≈ 본 작업 + AGV 도착 확정 (모형당 약 9,000번)</td><td class="n">10 ~ 12 시간</td></tr>
 <tr><td>E3 크기별 측정</td><td><code>bench_mip.py time</code>, 3h × k 6 · 8 · 12 × 구간 2 × A ~ D, 1회 60초</td><td class="n">약 1,250</td><td>재계획 크기 그대로, 실제 Gurobi 로 6.2절을 다시 잰다</td><td class="n">약 3 시간</td></tr>
 </tbody></table></div>

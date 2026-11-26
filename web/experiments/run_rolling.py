@@ -169,7 +169,7 @@ def run(reg, name, inst, H, a, replan="event"):
         if name in ("roll_coop", "roll_base", "roll_swap", "roll_coopoff", "roll_swaponly"):
             opt.update(time_limit=a.replan_time, threads=a.threads, mip_gap=0.0)
     else:
-        opt.update(rh_after_arrival=True, ld_known=True, ld_lookahead_min=H)
+        opt.update(ld_lookahead_min=H)
         if name == "full_nohelp":
             opt.update(NOHELP_FIXED)                     # 규칙 LS 에서 지원 · 탐색을 끔 = 고정 순서 · 협업 없음
         if name in ("full_coop", "full_base", "full_swap", "full_swaponly", "full_coopoff"):

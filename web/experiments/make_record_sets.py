@@ -8,14 +8,21 @@ meta.timing 에 함께 저장해 정보 조건 S0 · S1 · S2 를 모두 이 세
 (S2 를 읽는 롤링 코드는 아직 — docs/experiment_mip_spec.html 2.4 ③).
 
     python3 web/experiments/make_record_sets.py all          # Mac (작업 레코드가 있는 곳)
-    단계별: load → windows → select → build  (앞 단계 결과는 analysis/exp_sets_2026/ 에 남음)
+    단계별: load → load_btb → windows → select → build → build_u  (앞 단계 결과는 analysis/exp_sets_2026/ 에 남음)
+
+두 가지 판 (같은 63구간, 짝 비교)
+  exp2026    본 작업 + 그 리핸들만 (모형 밖 크레인 이동은 빠짐 → 크레인 여유가 실제보다 큼)
+  exp2026u   + 크레인을 쓸 수 없는 시간 BK (2026-11-26): 구간 안에서 그 크레인이 한 모형 밖 이동 —
+             본 작업에 안 붙은 AH · RH, BTB(MO · MI), 반대쪽 크레인의 본 작업 — 을 실제 기록대로 넣음.
+             정해진 순서의 실제 자리(시작 시각 순), 실제 시작 이후, 실제 처리시간, 트럭 대기 없음 (schema.py 의 BK)
 
 산출
   analysis/exp_sets_2026/   cache/ (중간 pkl) · windows.csv (블록 × 3시간 구간 지표) · selected.csv · summary.csv
-  web/data/instance_sets/exp2026_3h · exp2026_5h/   인스턴스 JSON + index.json  (웹 '실험 세트' 맨 앞 탭)
+  web/data/instance_sets/exp2026_3h · exp2026_5h · exp2026u_3h · exp2026u_5h/   인스턴스 JSON + index.json  (웹 '실험 세트' 지금 실험 탭)
 
 동원 파생 데이터라 GitHub 에 없다 (.gitignore). 서버로:
   rsync -av web/data/instance_sets/exp2026_3h web/data/instance_sets/exp2026_5h \\
+        web/data/instance_sets/exp2026u_3h web/data/instance_sets/exp2026u_5h \\
         hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/data/instance_sets/
 
 인스턴스 규칙 (docs/experiment_mip_spec.html 1절 · web/app/realdata.py 와 같은 틀)
@@ -48,6 +55,7 @@ from app.schema import Block, Instance, Job, Params      # noqa: E402
 from app.realdata import REAL_PARAMS, DEFAULT_SAFETY_MARGIN  # noqa: E402
 
 REC = os.path.join(ROOT, "analysis", "job_records")
+ARMG = os.path.join(os.path.dirname(ROOT), "Dongwon_Data", "20261027 Parquet", "20261027", "parquet", "TOSWAS", "WAS_ARMG_CAPA")
 WORK = os.path.join(ROOT, "analysis", "exp_sets_2026")
 CACHE = os.path.join(WORK, "cache")
 OUT = os.path.join(WEB, "data", "instance_sets")
@@ -129,6 +137,31 @@ def load(a):
     with open(os.path.join(CACHE, "nbay.json"), "w") as f:
         json.dump(nbay, f, indent=1)
     print(f"load: 본 작업 {len(m):,} · 리핸들 {len(r):,} · 블록 {len(nbay)} ({time.time() - t:.0f}s)")
+
+
+def load_btb(a):
+    """BTB (블록 간 이적) MO · MI 를 원자료 WAS_ARMG_CAPA 에서 읽는다 (작업 레코드에는 없음)."""
+    os.makedirs(CACHE, exist_ok=True)
+    t = time.time()
+    cols = ["JOB_TYPE", "MACH_NO", "WRK_START_DT", "COMP_DT", "FM_BLK", "FM_BAY", "TO_BLK", "TO_BAY"]
+    try:
+        import pyarrow.dataset as ds
+        tab = ds.dataset(ARMG, format="parquet").to_table(columns=cols, filter=ds.field("JOB_TYPE").isin(["MO", "MI"]))
+        df = tab.to_pandas()
+    except ImportError:                                    # pyarrow 가 없으면 작업 레코드 때 쓴 리더 (numpy + zstd)
+        sys.path.insert(0, os.path.join(REC, "scripts"))
+        import pq
+        df = pq.read_f(ARMG, cols, "JOB_TYPE", lambda s: s.isin(["MO", "MI"]))
+    df = pd.DataFrame({
+        "job_type": df.JOB_TYPE.astype(str), "crane": pd.to_numeric(df.MACH_NO, errors="coerce"),
+        "start": ts(df.WRK_START_DT.astype(str).str[:19]), "end": ts(df.COMP_DT.astype(str).str[:19]),
+        "from_blk": df.FM_BLK.astype(str), "from_bay": pd.to_numeric(df.FM_BAY, errors="coerce"),
+        "to_blk": df.TO_BLK.astype(str), "to_bay": pd.to_numeric(df.TO_BAY, errors="coerce")})
+    lo, hi = pd.Timestamp(LOAD_FROM).value // 10**9, pd.Timestamp(LOAD_TO).value // 10**9
+    df = df[(df.start >= lo) & (df.start < hi) & df.crane.notna()]
+    df["block"] = np.where(df.job_type == "MO", df.from_blk, df.to_blk)      # 이 이동을 한 야드 블록
+    df.to_pickle(os.path.join(CACHE, "btb.pkl"))
+    print(f"load_btb: MO · MI {len(df):,} ({time.time() - t:.0f}s)")
 
 
 def cached():
@@ -268,8 +301,12 @@ def select(a):
 
 
 # ----------------------------------------------------------------------------------------------- build
-def build_one(sel, L, m_blk, r_blk, n_bay):
-    """선택 구간 하나 → 길이 L 시간 인스턴스."""
+def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk=None):
+    """선택 구간 하나 → 길이 L 시간 인스턴스. btb_blk 를 주면 크레인을 쓸 수 없는 시간(BK)을 넣은 판 (exp2026u)."""
+    with_bk = btb_blk is not None
+    bk_n = [0]
+    consumed = set()                                       # 모형의 리핸들로 쓴 AH (BK 에서 뺌)
+    bk_meta = {}
     T0 = float(sel["t0"])
     t0 = T0 if L == 3 else T0 - H
     t1 = t0 + L * H
@@ -285,6 +322,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay):
         cr = sorted(set(int(c) for c in jobs.crane))
         cranes[side] = cr[0] if len(cr) == 1 else cr
         cnt = Counter()
+        items = []                                         # (실제 시작, 순번, Job) — 본 작업과 BK 를 시작 시각 순으로
         for j in jobs.itertuples():
             typ = j.job_type
             bay = int(j.yard_bay) if pd.notna(j.yard_bay) else -1
@@ -304,6 +342,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay):
                         d = to[-rc:] if len(to) >= rc else [bay] * (rc - len(to)) + to
                         rh_d = None if all(v == bay for v in d) else d
                         report["rh_restored" if len(ch) == rc else "rh_partial"] += 1
+                        consumed.update(int(x) for x in (ch.rid.iloc[-rc:] if len(ch) >= rc else ch.rid))
                     else:
                         report["rh_inplace"] += 1
             # 준비 시각: AGV 실제 도착 · 트럭 요청 (없으면 요청 → 시작으로 대신)
@@ -324,7 +363,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay):
                 report["waiting_before"] += 1
             cnt[typ] += 1
             jid = f"{typ}_{cnt[typ]}"
-            seqs[side].append(Job(jid, typ, bay, r_c=rc, rh_d=rh_d, a=round(a_m, 1)))
+            items.append((float(j.s_start), len(items), Job(jid, typ, bay, r_c=rc, rh_d=rh_d, a=round(a_m, 1))))
             window_rids.add(int(j.rid))
             rel = lambda v: None if pd.isna(v) else round(float(v) - t0, 1)
             timing[jid] = {"q": rel(j.q_request), "a": rel(a_raw), "r": rel(j.r_release), "a_known": rel(j.a_known),
@@ -334,8 +373,45 @@ def build_one(sel, L, m_blk, r_blk, n_bay):
             if pd.notna(out):
                 actual.append({"type": typ, "crane": side, "end": float(out) - t0, "wait": float(out) - t0 - a_m,
                                "service": (float(out) - float(j.q_request)) if pd.notna(j.q_request) else None})
-        # 시작 위치 · 준비 시각: 구간 시작 전 마지막 이동 (12시간 안)
         crn = set(int(c) for c in jobs.crane) or set(int(c) for c in mine.crane.unique()[:1])
+        if with_bk:
+            # 크레인을 쓸 수 없는 시간 BK: 이 크레인이 구간 안에서 한 모형 밖 이동 (실제 시각 · 처리시간 그대로)
+            def add_bk(start, end, o, d, src):
+                if not (0 <= o <= n_bay + 1 and 0 <= d <= n_bay + 1):
+                    report["bk_skipped_bay"] += 1
+                    return
+                bk_n[0] += 1
+                jid = f"BK_{bk_n[0]}"
+                dur = float(min(1800.0, max(5.0, (end - start) if pd.notna(end) else 180.0)))
+                items.append((float(start), len(items), Job(jid, "BK", int(o), to=int(d), p=round(dur, 1),
+                                                            a=round(float(start) - t0, 1))))
+                bk_meta[jid] = src
+                report[f"bk_{src}_{side}"] += 1
+                report[f"bk_time_{side}"] += dur
+            win_r = r_blk[r_blk.crane.isin(crn) & (r_blk.start >= t0) & (r_blk.start < t1)]
+            for x in win_r.itertuples():
+                if int(x.rid) in consumed:
+                    continue
+                o = int(x.from_bay) if pd.notna(x.from_bay) else -1
+                d = int(x.to_bay) if pd.notna(x.to_bay) and 1 <= x.to_bay <= n_bay else o
+                add_bk(x.start, x.end, o, d, str(x.job_type))
+            win_b = btb_blk[btb_blk.crane.isin(crn) & (btb_blk.start >= t0) & (btb_blk.start < t1)]
+            for x in win_b.itertuples():
+                tp_mo = 0 if str(x.to_blk).endswith("W") else n_bay + 1
+                tp_mi = 0 if str(x.from_blk).endswith("W") else n_bay + 1
+                if x.job_type == "MO":
+                    add_bk(x.start, x.end, int(x.from_bay) if pd.notna(x.from_bay) else -1, tp_mo, "MO")
+                else:
+                    add_bk(x.start, x.end, tp_mi, int(x.to_bay) if pd.notna(x.to_bay) else -1, "MI")
+            # 반대쪽 크레인 몫의 본 작업을 이 크레인이 한 것 (드묾)
+            other_side = mine[~mine.job_type.isin(types) & (mine.s_start >= t0) & (mine.s_start < t1) & mine.crane.isin(crn)]
+            for x in other_side.itertuples():
+                b = int(x.yard_bay) if pd.notna(x.yard_bay) else -1
+                o, d = {"DS": (0, b), "LD": (b, 0), "GI": (n_bay + 1, b), "GO": (b, n_bay + 1)}[x.job_type]
+                add_bk(x.s_start, x.crane_end, o, d, "main")
+        items.sort(key=lambda x: (x[0], x[1]))
+        seqs[side] = [it[2] for it in items]
+        # 시작 위치 · 준비 시각: 구간 시작 전 마지막 이동 (12시간 안, exp2026u 는 BTB 도 포함)
         prev_m = mine[mine.crane.isin(crn) & (mine.s_start < t0) & (mine.s_start >= t0 - 12 * H)]
         prev_r = r_blk[r_blk.crane.isin(crn) & (r_blk.start < t0) & (r_blk.start >= t0 - 12 * H)]
         mv = []
@@ -345,6 +421,12 @@ def build_one(sel, L, m_blk, r_blk, n_bay):
         for j in prev_r.itertuples():
             mv.append((j.start, j.to_bay if pd.notna(j.to_bay) and 1 <= j.to_bay <= n_bay else None,
                        j.end if pd.notna(j.end) else j.start))
+        if with_bk:
+            prev_b = btb_blk[btb_blk.crane.isin(crn) & (btb_blk.start < t0) & (btb_blk.start >= t0 - 12 * H)]
+            for j in prev_b.itertuples():
+                dest = ((0 if str(j.to_blk).endswith("W") else n_bay + 1) if j.job_type == "MO"
+                        else (j.to_bay if pd.notna(j.to_bay) and 1 <= j.to_bay <= n_bay else None))
+                mv.append((j.start, dest, j.end if pd.notna(j.end) else j.start))
         pos = 0 if side == "SC" else n_bay + 1
         rdy = 0.0
         if mv:
@@ -376,7 +458,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay):
     wid, code = sel["wid"], sel["group"]
     start = tstr(t0)
     meta = {
-        "source": "job_records", "set": "exp2026", "wid": wid, "group": code, "group_name": f"{code} {sel['group_name']}",
+        "source": "job_records", "set": "exp2026u" if with_bk else "exp2026", "wid": wid, "group": code, "group_name": f"{code} {sel['group_name']}",
         "period": sel["period"], "block": sel["block"], "cranes": cranes, "day": start[:10],
         "window": {"start": start, "minutes": L * 60.0}, "time_window": L * H, "length_h": L,
         "window_stats_3h": {k: (round(float(sel[k]), 3) if isinstance(sel[k], (float, np.floating)) else sel[k])
@@ -400,28 +482,37 @@ def build_one(sel, L, m_blk, r_blk, n_bay):
                        "S1 은 AGV 를 a − 30분에, S2 는 r 에 공개하고 a_known 에 도착 확정 (docs/experiment_mip_spec.html 2.3).",
         "report": dict(report),
     }
-    n_main = sum(len(s) for s in seqs.values())
-    name = f"[실험 {code}] {wid} {sel['block']} {start} +{L}h"
+    if with_bk:
+        meta["bk"] = {"sources": bk_meta,
+                      "share": {sd: round(report.get(f"bk_time_{sd}", 0.0) / (L * H), 3) for sd in ("SC", "LC")},
+                      "note": "BK = 크레인을 쓸 수 없는 시간. 출처 AH · RH (본 작업에 안 붙은 리핸들 · 사전 작업 · 정리), "
+                              "MO · MI (BTB 블록 간 이적), main (반대쪽 크레인 몫 본 작업). 실제 시작 이후 · 실제 처리시간 · 정해진 순서의 실제 자리."}
+    n_main = sum(1 for s_ in seqs.values() for j in s_ if j.type != "BK")
+    n_bk = sum(1 for s_ in seqs.values() for j in s_ if j.type == "BK")
+    name = f"[실험 {code}{' · BK' if with_bk else ''}] {wid} {sel['block']} {start} +{L}h"
     note = (f"실험 세트 exp2026 · {meta['group_name']} · {'바쁜 달' if sel['period'] == 'busy' else '한가한 달'}. "
             f"{sel['block']} SC {cranes['SC']} / LC {cranes['LC']}, {start} 부터 {L}시간. 본 작업 {n_main}개, "
             f"적하 리핸들 {report['ld_rh']} · 반출 리핸들 {report['go_rh']}개, 목적 bay 복원 {report['rh_restored']}건. "
-            f"작업 레코드(analysis/job_records)에서 만듦: AGV 준비 = 실제 도착, 트럭 = 요청. 안전 여유 {p['safety_margin']} 는 가정값.")
-    inst = Instance(id=f"exp2026_{wid}_{L}h", name=name,
+            f"작업 레코드(analysis/job_records)에서 만듦: AGV 준비 = 실제 도착, 트럭 = 요청. 안전 여유 {p['safety_margin']} 는 가정값."
+            + (f" 크레인을 쓸 수 없는 시간 BK {n_bk}개 (SC {meta['bk']['share']['SC']:.0%} · LC {meta['bk']['share']['LC']:.0%} 시간)." if with_bk else ""))
+    inst = Instance(id=f"exp2026{'u' if with_bk else ''}_{wid}_{L}h", name=name,
                     block=Block(n_bay=n_bay, sc_init=sc_i, lc_init=lc_i, sc_ready=ready["SC"], lc_ready=ready["LC"]),
                     params=Params(**{k: v for k, v in p.items() if k in Params.__dataclass_fields__}),
                     seq_sc=seqs["SC"], seq_lc=seqs["LC"], created_at=time.time(), note=note, meta=meta)
     return inst
 
 
-def build(a):
+def build(a, with_bk=False):
     from app.instance_sets import SETS, stats
     from app.schema import validate
     m, r, nbay = cached()
+    btb = pd.read_pickle(os.path.join(CACHE, "btb.pkl")) if with_bk else None
     s = pd.read_csv(os.path.join(WORK, "selected.csv"))
     order = [g for g, *_ in GROUPS]
     summ = []
+    tag = "exp2026u" if with_bk else "exp2026"
     for L in (3, 5):
-        name = f"exp2026_{L}h"
+        name = f"{tag}_{L}h"
         folder = os.path.join(OUT, name)
         os.makedirs(folder, exist_ok=True)
         for f in os.listdir(folder):
@@ -430,7 +521,8 @@ def build(a):
         rows = []
         for sel in s.to_dict("records"):
             blk = sel["block"]
-            inst = build_one(sel, L, m[m.block == blk], r[r.block == blk], int(nbay[blk]))
+            inst = build_one(sel, L, m[m.block == blk], r[r.block == blk], int(nbay[blk]),
+                             btb[btb.block == blk] if with_bk else None)
             err = validate(inst)["errors"]
             if err:
                 print(f"  [!] {inst.id}: {err[:3]}")
@@ -445,7 +537,8 @@ def build(a):
                    "jobs": inst.num_jobs(), **st,
                    "actual_wait": act["truck_wait_sum"], "actual_service": act["service_sum"],
                    "actual_makespan": act["makespan"], "other_moves": mt["report"].get("other_moves", 0),
-                   "not_valid": mt["report"].get("not_valid", 0), "experiments": mt["experiments"]}
+                   "not_valid": mt["report"].get("not_valid", 0), "experiments": mt["experiments"],
+                   **({"bk_share_sc": mt["bk"]["share"]["SC"], "bk_share_lc": mt["bk"]["share"]["LC"]} if with_bk else {})}
             rows.append(row)
             summ.append({"set": name, **{k: v for k, v in row.items() if not isinstance(v, list)}, **mt["report"]})
         rows.sort(key=lambda x: (order.index(x["group"]) if x["group"] in order else 9, x["key"]))
@@ -453,15 +546,19 @@ def build(a):
             json.dump({"set": name, "title": SETS[name]["title"], "note": SETS[name]["note"], "rows": rows},
                       f, ensure_ascii=False, indent=1)
         print(f"build: {name} {len(rows)}개 → {folder}")
-    pd.DataFrame(summ).to_csv(os.path.join(WORK, "summary.csv"), index=False, encoding="utf-8-sig")
+    pd.DataFrame(summ).to_csv(os.path.join(WORK, f"summary{'_u' if with_bk else ''}.csv"), index=False, encoding="utf-8-sig")
+
+
+def build_u(a):
+    build(a, with_bk=True)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["load", "windows", "select", "build", "all"])
+    ap.add_argument("step", choices=["load", "load_btb", "windows", "select", "build", "build_u", "all"])
     a = ap.parse_args()
     os.makedirs(WORK, exist_ok=True)
-    steps = ["load", "windows", "select", "build"] if a.step == "all" else [a.step]
+    steps = ["load", "load_btb", "windows", "select", "build", "build_u"] if a.step == "all" else [a.step]
     for st in steps:
         globals()[st](a)
 

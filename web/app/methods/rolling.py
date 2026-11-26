@@ -52,6 +52,8 @@ class _Cancel(Exception):
 
 
 def _reveal(inst: Instance, job: Job, agv_ahead: float, et_ahead: float = 0.0) -> float:
+    if job.type == "BK":
+        return 0.0                  # 크레인을 쓸 수 없는 시간(모형 밖 이동)은 크레인 자기 일정이라 처음부터 앎
     a = inst.ready(job)
     return max(0.0, a - (agv_ahead if job.type in AGV_TYPES else et_ahead))
 
@@ -72,7 +74,7 @@ class RollingMethod(Method):
         self.mip = isinstance(inner, NotebookModel)
         self.swap = bool(getattr(inner, "swap", False))      # 보완 ver: 본 작업 순서 교환
         self.paper = "롤링 호라이즌 · 외부트럭은 도착 시, AGV 는 H분 전 정보 공개 · 새 정보마다 재계획(기본) · 작업 지시 동결"
-        hidden = {"ld_known", "ld_lookahead_min", "rh_after_arrival", "draw_notebook_figure"} | set(self.inner_fixed)
+        hidden = {"ld_lookahead_min", "draw_notebook_figure"} | set(self.inner_fixed)
         inner_opts = {k: v for k, v in (inner.options or {}).items() if k not in hidden}
         if "time_limit" in inner_opts:
             inner_opts["time_limit"] = dict(inner_opts["time_limit"], label="재계획 1회 제한 (s)",
@@ -129,7 +131,7 @@ class RollingMethod(Method):
                                   "total_time_limit", "plan_jobs_max", "draw_notebook_figure", "freeze_tasks", "freeze_window_min",
                                   "warm_start", "_mip_start")}
         inner_opt.update(self.inner_fixed)
-        inner_opt.update(rh_after_arrival=True, ld_known=True, ld_lookahead_min=H / 60.0,
+        inner_opt.update(ld_lookahead_min=H / 60.0,
                          draw_notebook_figure=False, objective=name)
 
         jobs = {j.id: j for j in inst.seq_sc + inst.seq_lc}
@@ -165,7 +167,7 @@ class RollingMethod(Method):
 
         # 전체 작업 (원래 시각) — 실행 시뮬레이션 · 최종 검사에 쓴다
         # (비교군 MIP 처럼 split=False 면 rehandle 은 본 작업 처리시간 안 → 따로 미리 할 수 없음)
-        tasks, _, prec = tasks_of(inst, split, True, H if split else None)
+        tasks, _, prec = tasks_of(inst, split, H if split else None)
         preds = {k: set() for k in tasks}
         for x, y in prec:
             preds[y].add(x)
@@ -253,8 +255,15 @@ class RollingMethod(Method):
                         lst.append(jid)
                 if locked[c]:                            # (보완 ver) rehandle 을 시작한 본 작업을 맨 앞에, 교환 금지
                     lst = locked[c] + [x for x in lst if x not in locked[c]]
-                if plan_max and len(lst) > plan_max:
-                    lst, truncated = lst[:plan_max], True
+                if plan_max and sum(1 for x in lst if jobs[x].type != "BK") > plan_max:
+                    # 본 작업 plan_max 개까지 (사이에 낀 BK 는 세지 않음)
+                    cut, n_main = len(lst), 0
+                    for k, x in enumerate(lst):
+                        n_main += jobs[x].type != "BK"
+                        if n_main > plan_max:
+                            cut = k
+                            break
+                    lst, truncated = lst[:cut], True
                 sub_seq[c] = lst
             if not sub_seq["SC"] and not sub_seq["LC"]:
                 return 0, False
@@ -290,7 +299,7 @@ class RollingMethod(Method):
                         rel = max(rel, executed[last] + tasks[last].duration)
                     out.append(Job(jid, j.type, j.bay, r_c=len(dests),
                                    rh_d=(dests if any(d != j.bay for d in dests) else None),
-                                   a=round(max(0.0, rel - t), 6)))
+                                   a=round(max(0.0, rel - t), 6), to=j.to, p=j.p))
                     offset[jid] = k0
                 if c == "SC":
                     sub.seq_sc = out
@@ -435,7 +444,7 @@ class RollingMethod(Method):
             q, c, st = tasks[k], crane_of[k], executed[k]
             res.schedule.append(ScheduleEntry(
                 task=k, crane=c, o=q.o, d=q.d, start=st, end=st + q.duration,
-                duration=q.duration, kind="RH" if q.type == "RH" else "main", job_type=q.type,
+                duration=q.duration, kind="RH" if q.type == "RH" else ("BK" if q.type == "BK" else "main"), job_type=q.type,
                 parent=q.parent, home=q.home, assisted=c != q.home, ready=q.ready, rh_time=q.rh_time,
                 truck_out=st + (p.pick if q.type in ("DS", "GI") else q.duration)))
         res.crane_sequences = rseqs
@@ -452,7 +461,7 @@ class RollingMethod(Method):
             replan_times=[round(t, 3) for t in epochs], replan_added=added,
             delayed_in_execution=n_delay, total_time_limit=total or None, plan_jobs_max=plan_max or None,
             fast_replans=n_fast, truncated_replans=n_trunc, fallback_plans=n_fallback, inner_status={s: status_inner.count(s) for s in set(status_inner)},
-            rh_after_arrival=True, ld_lookahead=H if split else None, rh_in_job=not split,
+            ld_lookahead=H if split else None, rh_in_job=not split,
             freeze_tasks=freeze, freeze_window_min=(fwin / 60.0) if freeze else None, frozen_tasks=n_frozen,
             warm_start=warm, warm_starts=n_warm)
         if self.swap:
@@ -512,13 +521,14 @@ class RollingMethod(Method):
 def _fallback_plan(sub: Instance, H: float, name: str, split: bool = True):
     """지원 없이(rehandle 은 원래 크레인) 노트북 제약대로 시각만 계산. [(start, task, crane, kind)]"""
     from .decoder import decode as wdecode
-    tasks, seqs, prec = tasks_of(sub, split, True, H if split else None)
+    tasks, seqs, prec = tasks_of(sub, split, H if split else None)
     if not tasks:
         return []
     starts = wdecode(sub, tasks, seqs, prec, name, True, None)
     if starts is None:
         return None
-    return [(starts[k], k, c, "RH" if tasks[k].type == "RH" else "main") for c, seq in seqs.items() for k in seq]
+    return [(starts[k], k, c, "RH" if tasks[k].type == "RH" else ("BK" if tasks[k].type == "BK" else "main"))
+            for c, seq in seqs.items() for k in seq]
 
 
 # 고정 순서 · 협업 없음 = 규칙 기반 지역탐색에서 지원 · 탐색을 모두 끈 것

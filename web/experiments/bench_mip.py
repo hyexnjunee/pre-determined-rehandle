@@ -55,8 +55,8 @@ MODELS = {
     "C": ("swap", {"allow_assist": False, "swap_window": None}),   # None = --K
     "D": ("swap", {"allow_assist": True, "swap_window": None}),
 }
-COMMON = {"objective": "truck_wait", "home_rh_fixed": True, "rh_after_arrival": True,
-          "ld_known": True, "ld_lookahead_min": 60, "draw_notebook_figure": False, "mip_gap": 0.0}
+COMMON = {"objective": "truck_wait", "home_rh_fixed": True,
+          "ld_lookahead_min": 60, "draw_notebook_figure": False, "mip_gap": 0.0}
 
 
 def load_set(name: str) -> list[Instance]:

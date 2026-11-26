@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from app.schema import small_instance, default_instance, Instance, Job, Params
+from app.schema import small_instance, default_instance, Instance, Job, Params, validate
 from app.generator import generate
 from app.methods.rules import LonRemRule, RemReqRule, AssistRule, tasks_of, decode, verify, initial_schedule
 from app.methods.rule_ls import RuleLocalSearch
@@ -49,11 +49,11 @@ class RulesTests(unittest.TestCase):
     def test_insertion_does_not_worsen_and_no_delay(self):
         for seed in range(10):
             inst=generate(seed=seed,n_ds=2,n_ld=1,n_gi=1,n_go=3,rh_prob=1,sc_gap=60)
-            tasks,seq,prec=tasks_of(inst,True)
+            tasks,seq,prec=tasks_of(inst,True,3600.0)
             from app.methods.rules import objective
             for name in ("makespan","truck_wait","go_wait"):
                 st=initial_schedule(inst,tasks,seq,prec,name,"lonrem")
-                res=self.solve(AssistRule(),inst,objective=name,no_delay=True,rh_after_arrival=False)
+                res=self.solve(AssistRule(),inst,objective=name,no_delay=True)
                 self.assertTrue(res.feasible,res.error)
                 self.assertLessEqual(res.objective,objective(inst,tasks,st,name)+1e-7)
                 for entry in res.schedule:
@@ -66,29 +66,30 @@ class RulesTests(unittest.TestCase):
         from app.methods.rules import objective
         for seed in range(25):
             inst=generate(seed=seed,n_ds=2,n_ld=2,n_gi=2,n_go=3,rh_prob=.8,rh_move_prob=.7,sc_gap=40,lc_gap=15)
-            for arr in (True,False):
-                fx=self.solve(RuleLocalSearch(),inst,objective="truck_wait",rh_after_arrival=arr,draw_notebook_figure=False,**NOHELP_FIXED)
+            for H in (0,60):
+                fx=self.solve(RuleLocalSearch(),inst,objective="truck_wait",ld_lookahead_min=H,draw_notebook_figure=False,**NOHELP_FIXED)
                 self.assertTrue(fx.feasible,(seed,fx.error))
                 self.assertEqual(fx.metrics["n_assisted"],0)
                 self.assertEqual(fx.metrics["ls_iterations"],0)
                 self.assertAlmostEqual(fx.objective,fx.metrics["no_help_objective"],places=6)
-                tasks,seqs,prec=tasks_of(inst,True,arr,3600.0)
+                tasks,seqs,prec=tasks_of(inst,True,H*60.0)
                 st=fixed_decode(inst,tasks,seqs,prec,"truck_wait",True,None)
                 self.assertAlmostEqual(fx.objective,objective(inst,tasks,st,"truck_wait"),places=6)
                 for c,seq in seqs.items():
                     got=[e.task for e in sorted((e for e in fx.schedule if e.crane==c),key=lambda e:(e.start,e.end))]
                     self.assertEqual(got,seq,(seed,c))
-                ls=self.solve(RuleLocalSearch(),inst,objective="truck_wait",rh_after_arrival=arr,time_limit=5,draw_notebook_figure=False)
+                ls=self.solve(RuleLocalSearch(),inst,objective="truck_wait",ld_lookahead_min=H,time_limit=5,draw_notebook_figure=False)
                 self.assertTrue(ls.feasible,(seed,ls.error))
                 self.assertEqual(ls.metrics["start_from"],"고정 순서 · 협업 없음")
                 self.assertAlmostEqual(ls.metrics["no_help_objective"],fx.objective,places=6)
                 self.assertLessEqual(ls.objective,fx.objective+1e-6)
-                if arr:
-                    ready={e.task:e.ready for e in ls.schedule}
-                    typ={e.task:e.job_type for e in ls.schedule if e.kind=="main"}
-                    for e in ls.schedule:
-                        if e.kind=="RH" and e.assisted and typ[e.parent]=="GO":
-                            self.assertGreaterEqual(e.start+1e-7,ready[e.parent])
+                # 반출 rehandle 은 외부트럭 도착(요청) 뒤, 적하 rehandle 은 AGV 도착 H분 전부터 (고정 규칙)
+                ready={e.task:e.ready for e in ls.schedule}
+                typ={e.task:e.job_type for e in ls.schedule if e.kind=="main"}
+                for e in ls.schedule:
+                    if e.kind=="RH":
+                        lo=ready[e.parent]-(H*60 if typ[e.parent]=="LD" else 0)
+                        self.assertGreaterEqual(e.start+1e-7,lo,(seed,H,e.task))
 
     def test_ld_lookahead(self):
         """적하 rehandle 사전 정보: LD RH 시작 가능 시각 = max(0, a−H), 반출은 그대로. 지원·제약 통과."""
@@ -97,7 +98,7 @@ class RulesTests(unittest.TestCase):
         for seed in range(12):
             inst=generate(seed=seed,params=Params(**LD_PRESET["params"]),**pre)
             for m in (RuleLocalSearch(),):
-                r=self.solve(m,inst,objective="truck_wait",ld_known=True,ld_lookahead_min=30,time_limit=2,draw_notebook_figure=False)
+                r=self.solve(m,inst,objective="truck_wait",ld_lookahead_min=30,time_limit=2,draw_notebook_figure=False)
                 self.assertTrue(r.feasible,(seed,r.error))
                 self.assertEqual(r.metrics["ld_lookahead"],1800)
                 job={j.id:j for j in inst.seq_sc+inst.seq_lc}
@@ -130,7 +131,7 @@ class RulesTests(unittest.TestCase):
         for seed in range(6):
             inst=generate(seed=seed,params=Params(**LD_PRESET["params"]),**pre)
             ro=reg["rolling_nohelp"]
-            full=self.solve(RuleLocalSearch(),inst,objective="truck_wait",rh_after_arrival=True,ld_known=True,
+            full=self.solve(RuleLocalSearch(),inst,objective="truck_wait",
                             ld_lookahead_min=1e5,draw_notebook_figure=False,**NOHELP_FIXED)
             one=self.solve(ro,inst,objective="truck_wait",agv_info_min=1e5,et_info_min=1e5,draw_notebook_figure=False)
             self.assertEqual(one.metrics["replans"],1)
@@ -359,9 +360,8 @@ class RulesTests(unittest.TestCase):
                     split=getattr(rule,"split",True)
                     adapter=CoopRehandle(nbdir) if split else BaselineRehandle(nbdir)
                     opts=dict(objective=name,draw_notebook_figure=False,time_limit=10,threads=2)
-                    if split: opts["rh_after_arrival"]=bool(r.metrics.get("rh_after_arrival"))
                     if split and r.metrics.get("ld_lookahead") is not None:
-                        opts.update(ld_known=True, ld_lookahead_min=r.metrics["ld_lookahead"]/60)
+                        opts.update(ld_lookahead_min=r.metrics["ld_lookahead"]/60)
                     with tempfile.NamedTemporaryFile(suffix=".log") as f,contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
                         cells=adapter.build_cells(inst,opts,f.name)
                         # Execute all model-building cells, excluding optimize/result cell.
@@ -393,7 +393,7 @@ class RulesTests(unittest.TestCase):
                 r=self.solve(reg[key],inst,objective="truck_wait",agv_info_min=0.5,time_limit=10,threads=2,draw_notebook_figure=False)
                 self.assertTrue(r.feasible,(seed,key,r.error))
                 opts=dict(objective="truck_wait",draw_notebook_figure=False,time_limit=10,threads=2,
-                          rh_after_arrival=True,ld_known=True,ld_lookahead_min=0.5)
+                          ld_lookahead_min=0.5)
                 adapter=CoopRehandle(nbdir)
                 with tempfile.NamedTemporaryFile(suffix=".log") as f,contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
                     outcome=nb.execute_cells(adapter.build_cells(inst,opts,f.name)[:-1])
@@ -423,7 +423,7 @@ class RulesTests(unittest.TestCase):
         reg=build_registry(nbdir)
         # 크기 제한 Gurobi 에서도 돌도록 작은 인스턴스 (적하 rehandle 많고 트럭이 몰려 순서 교환 여지가 있게)
         common=dict(objective="truck_wait",draw_notebook_figure=False,time_limit=30,threads=2,
-                    rh_after_arrival=True,ld_known=True,ld_lookahead_min=60)
+                    ld_lookahead_min=60)
         for seed in (3,4,9):
             inst=generate(seed=seed,n_ds=2,n_ld=3,n_gi=1,n_go=2,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80)
             co=self.solve(reg["coop"],inst,**common)
@@ -442,7 +442,7 @@ class RulesTests(unittest.TestCase):
             self.assertLessEqual(k2.objective,k2f.objective+1e-6)
             self.assertLessEqual(k2f.objective,co.objective+1e-6)
             # 독립 검사: 노트북 제약을 swap 허용으로
-            tasks,_,prec=tasks_of(inst,True,True,3600)
+            tasks,_,prec=tasks_of(inst,True,3600)
             for res,fixed in ((k2,()),(k2f,("LD",))):
                 seqs={c:[e.task for e in sorted(res.schedule,key=lambda e:e.start) if e.crane==c] for c in ("SC","LC")}
                 starts={e.task:e.start for e in res.schedule}
@@ -488,7 +488,7 @@ class RulesTests(unittest.TestCase):
         from app.generator import generate
         from app.registry import build_registry
         reg=build_registry(str(Path(__file__).resolve().parents[2]/"model"))
-        common=dict(objective="truck_wait",draw_notebook_figure=False,time_limit=30,threads=2,rh_after_arrival=True)
+        common=dict(objective="truck_wait",draw_notebook_figure=False,time_limit=30,threads=2)
         checked=0
         for seed in (2,5):
             inst=generate(seed=seed,n_ds=2,n_ld=3,n_gi=2,n_go=3,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80,arrival="burst",burst_size=3)
@@ -501,12 +501,68 @@ class RulesTests(unittest.TestCase):
             self.assertEqual(r.status,"OPTIMAL")
             self.assertNotIn(lk,{t for pr in r.metrics["swapped_pairs"] for t in pr},seed)
             self.assertGreaterEqual(r.objective,free.objective-1e-6)       # 제약이 늘었으니 같거나 나쁨
-            tasks,_,prec=tasks_of(inst,True,True,3600)
+            tasks,_,prec=tasks_of(inst,True,3600)
             seqs={c:[e.task for e in sorted(r.schedule,key=lambda e:e.start) if e.crane==c] for c in ("SC","LC")}
             starts={e.task:e.start for e in r.schedule}
             self.assertEqual(verify(inst,tasks,seqs,prec,starts,True,{"fixed":(),"window":2}),[],seed)
             checked+=1
         self.assertEqual(checked,2)
+
+    def _with_bk(self, seed):
+        """작은 인스턴스에 크레인을 쓸 수 없는 시간(BK) 을 크레인마다 둘씩 끼워 넣는다 (실제 기록처럼 시작 시각 순서 자리)."""
+        inst=generate(seed=seed,n_ds=2,n_ld=3,n_gi=1,n_go=2,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80)
+        n1=inst.block.n_bay+1
+        sc=list(inst.seq_sc); lc=list(inst.seq_lc)
+        sc.insert(1,Job("BK_1","BK",5,a=30,to=12,p=40)); sc.insert(4,Job("BK_2","BK",9,a=150,to=0,p=30))
+        lc.insert(1,Job("BK_3","BK",n1,a=20,to=25,p=35)); lc.insert(3,Job("BK_4","BK",20,a=200,to=22,p=25))
+        inst.seq_sc, inst.seq_lc = sc, lc
+        return inst
+
+    def test_blocked_time(self):
+        """BK (크레인을 쓸 수 없는 시간): 실제 시작 이후 · 정해진 자리 · 트럭 대기 없음 · 상대 크레인 간섭 없음.
+        규칙 LS · 교환판 · 롤링 모두 제약 통과, BK 는 교환하지 않음, JSON 왕복, MIP(있으면) ≤ 규칙 LS."""
+        from app.registry import build_registry
+        from app.methods.rules import objective, conflict
+        reg=build_registry(str(Path(__file__).resolve().parents[2]/"model"))
+        for seed in (1,2,3):
+            inst=self._with_bk(seed)
+            self.assertEqual(validate(inst)["errors"],[])
+            back=Instance.from_dict(inst.to_dict())
+            self.assertEqual([(j.id,j.to,j.p) for j in back.jobs()],[(j.id,j.to,j.p) for j in inst.jobs()])
+            self.assertNotIn("to",Instance.from_dict(default_instance().to_dict()).to_dict()["seq_sc"][0])
+            tasks,seqs,prec=tasks_of(inst,True,3600.0)
+            self.assertEqual(tasks["BK_1"].duration,40); self.assertEqual((tasks["BK_3"].o,tasks["BK_3"].d),(inst.block.n_bay+1,25))
+            self.assertFalse(conflict(tasks["BK_1"],tasks["GO_1"],"SC",inst.params))
+            for key,opt in (("rule_ls",{}),("rule_ls_swap",{"swap_window":2}),("rolling_rule_ls",{"agv_info_min":60}),
+                            ("rolling_nohelp",{"agv_info_min":60})):
+                r=self.solve(reg[key],inst,objective="truck_wait",time_limit=3,draw_notebook_figure=False,**opt)
+                self.assertTrue(r.feasible,(seed,key,r.error))
+                bk=[e for e in r.schedule if e.kind=="BK"]
+                self.assertEqual(len(bk),4,(seed,key))
+                for e in bk:
+                    self.assertGreaterEqual(e.start+1e-7,e.ready,(seed,key,e.task))
+                self.assertEqual(r.metrics["n_jobs"],inst.num_jobs()-4)       # BK 는 트럭 작업이 아님
+                for c,want in (("SC",["BK_1","BK_2"]),("LC",["BK_3","BK_4"])):
+                    seq=[e.task for e in sorted(r.schedule,key=lambda e:(e.start,e.end)) if e.crane==c and e.kind!="RH"]
+                    pos={t:k for k,t in enumerate(seq)}
+                    orig=[j.id for j in (inst.seq_sc if c=="SC" else inst.seq_lc)]
+                    for b in want:                                              # BK 앞뒤의 본 작업 집합이 그대로 (자리 고정)
+                        k=orig.index(b)
+                        self.assertEqual(set(seq[:pos[b]]),set(orig[:k]),(seed,key,b))
+            try:
+                import gurobipy  # noqa: F401
+            except ImportError:
+                continue
+            common=dict(objective="truck_wait",draw_notebook_figure=False,time_limit=60,threads=2,mip_gap=0.0)
+            ls=self.solve(reg["rule_ls"],inst,objective="truck_wait",time_limit=5,draw_notebook_figure=False)
+            for key,opt in (("coop",{}),("coop_swap",{"swap_window":2}),("baseline",{})):
+                r=self.solve(reg[key],inst,**common,**opt)
+                self.assertEqual(r.status,"OPTIMAL",(seed,key,r.error))
+                for e in r.schedule:
+                    if e.kind=="BK":
+                        self.assertGreaterEqual(e.start+1e-6,e.ready,(seed,key,e.task))
+                if key=="coop":
+                    self.assertLessEqual(r.objective,ls.objective+1e-6,seed)
 
     def test_registry_lineup(self):
         """웹 비교 모델 11개 (2026-11-26 정리): Window–Slack 없음, 규칙 LS 초기해 옵션 없음."""
@@ -524,7 +580,7 @@ class RulesTests(unittest.TestCase):
         from app.generator import generate
         from app.registry import build_registry
         reg=build_registry(str(Path(__file__).resolve().parents[2]/"model"))
-        common=dict(objective="truck_wait",draw_notebook_figure=False,rh_after_arrival=True)
+        common=dict(objective="truck_wait",draw_notebook_figure=False)
         for seed in (1,2,4):
             inst=generate(seed=seed,n_ds=2,n_ld=3,n_gi=2,n_go=3,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80,arrival="burst",burst_size=3)
             ls=self.solve(reg["rule_ls"],inst,time_limit=20,**common)
@@ -548,14 +604,16 @@ class RulesTests(unittest.TestCase):
             self.assertTrue(r.feasible,(key,r.error))
 
     def test_default_options(self):
-        """기본값 (2026-11-06): 적하 rehandle 은 AGV 도착 60분 전부터 (체크 없이) · 보완 ver 는 고정 유형 없음."""
+        """기본값: 적하 rehandle 은 AGV 도착 60분 전부터 (H 하나, 2026-11-26 켜고 끄는 옵션 삭제) · 보완 ver 는 고정 유형 없음."""
         from app.methods.coop import CoopRehandle, ld_lookahead_seconds
         from app.methods.coop_swap import CoopSwap, swap_fixed_types
         from app.methods.rules import AssistRule
         self.assertEqual(ld_lookahead_seconds({}),3600.0)
-        self.assertIsNone(ld_lookahead_seconds({"ld_known":False}))
+        self.assertEqual(ld_lookahead_seconds({"ld_known":False}),0.0)      # 예전 저장 옵션 = AGV 도착 뒤
+        self.assertEqual(ld_lookahead_seconds({"ld_lookahead_min":0}),0.0)
         for cls in (CoopRehandle,RuleLocalSearch,AssistRule):
-            self.assertIs(cls.options["ld_known"]["default"],True,cls)
+            self.assertNotIn("rh_after_arrival",cls.options,cls)
+            self.assertNotIn("ld_known",cls.options,cls)
             self.assertEqual(cls.options["ld_lookahead_min"]["default"],60,cls)
         self.assertIs(CoopSwap.options["swap_fixed_ld"]["default"],False)
         self.assertEqual(swap_fixed_types({}),())
@@ -563,6 +621,7 @@ class RulesTests(unittest.TestCase):
         opts={k:v["default"] for k,v in CoopRehandle.options.items()}
         sw=CoopRehandle.__new__(CoopRehandle).switches(opts)
         self.assertEqual(sw["LD_LOOKAHEAD"],"3600.0")
+        self.assertNotIn("RH_AFTER_ARRIVAL",sw)
         inst=generate(seed=3,n_ds=2,n_ld=3,n_gi=1,n_go=2,rh_prob=1,rh_max=2,sc_gap=60,lc_gap=80)
         r=self.solve(AssistRule(),inst,objective="truck_wait",draw_notebook_figure=False,time_limit=5)
         self.assertEqual(r.metrics.get("ld_lookahead"),3600.0)
@@ -570,7 +629,7 @@ class RulesTests(unittest.TestCase):
     def test_verify_swap_rules(self):
         """rules.verify: swap=None 이면 순서가 바뀌면 오류, swap 허용이면 통과, 적하끼리 뒤바뀌면 오류, 창 밖이면 오류."""
         inst=Instance(id="t",name="t",seq_sc=[Job("DS_1","DS",10),Job("LD_1","LD",20),Job("LD_2","LD",30),Job("DS_2","DS",5)],seq_lc=[])
-        tasks,_,prec=tasks_of(inst,True,True,None)
+        tasks,_,prec=tasks_of(inst,True,None)
         def sched(order):
             st,t={},0.0
             for k in order:
