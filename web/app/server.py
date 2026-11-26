@@ -62,13 +62,16 @@ SERVER_STARTED = time.time()
 def code_versions() -> dict:
     """
     화면 / 서버 코드 버전.
-      ui      : index.html 수정 시각 → 열려 있는 탭이 옛 화면인지 판단 (새로고침 필요)
+      ui      : 화면 파일(static/ 아래) 가장 최근 수정 시각 → 열려 있는 탭이 옛 화면인지 판단 (새로고침 필요)
       stale   : 서버가 뜬 뒤 수정된 .py 파일 → 서버 재시작 필요
     """
-    try:
-        ui = int(os.path.getmtime(os.path.join(STATIC_DIR, "index.html")))
-    except OSError:
-        ui = 0
+    ui = 0                     # 화면 파일(index.html · app.css · js/*) 중 가장 최근 수정 시각
+    for dirpath, _dirs, files in os.walk(STATIC_DIR):
+        for f in files:
+            try:
+                ui = max(ui, int(os.path.getmtime(os.path.join(dirpath, f))))
+            except OSError:
+                pass
     web_dir = os.path.dirname(APP_DIR)
     paths = [os.path.join(web_dir, "run_server.py")]
     for dirpath, dirnames, files in os.walk(APP_DIR):
@@ -415,25 +418,33 @@ class JobManager:
 
 
 LOGIN_PAGE = """<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
-<title>Rehandle 협업 스케줄링 — 접속</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>접속 · Rehandle 협업 스케줄링</title>
 <style>
- body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif;
-      background:#f6f7f9;color:#1c2126;display:flex;align-items:center;
-      justify-content:center;height:100vh;margin:0}
- .box{background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:28px 30px;width:390px}
- h1{font-size:17px;margin:0 0 6px}
- p{color:#6b7683;font-size:13px;margin:0 0 18px}
- input{width:100%;padding:9px 11px;border:1px solid #e3e6ea;border-radius:7px;font-size:14px}
- button{width:100%;margin-top:10px;background:#2f6df6;color:#fff;border:none;padding:10px;
-        border-radius:7px;font-size:14px;font-weight:600;cursor:pointer}
- .err{background:#fbe9e7;color:#8e2a1e;border:1px solid #f2c9c4;border-radius:7px;
+ *{box-sizing:border-box}
+ body{font:14px/1.6 "IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+      background:#14273d;color:#14273d;display:flex;align-items:center;justify-content:center;
+      min-height:100vh;margin:0;padding:16px}
+ .box{background:#fff;border-radius:12px;padding:28px 30px;width:100%;max-width:390px;
+      border-top:4px solid #f5b800}
+ .brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+ .tag{background:#f5b800;color:#14273d;font-weight:700;font-size:12px;padding:3px 7px;border-radius:4px;letter-spacing:.02em}
+ h1{font-size:17px;margin:0;line-height:1.3}
+ p{color:#5d6b7a;font-size:13px;margin:0 0 18px}
+ input{width:100%;padding:10px 12px;border:1px solid #cfd6de;border-radius:8px;font:inherit}
+ input:focus{outline:2px solid #2f6df6;outline-offset:1px;border-color:#2f6df6}
+ button{width:100%;margin-top:10px;background:#f5b800;color:#14273d;border:none;padding:10px;
+        border-radius:8px;font:inherit;font-weight:700;cursor:pointer}
+ button:hover{background:#e6ad00}
+ button:focus-visible{outline:2px solid #14273d;outline-offset:2px}
+ .err{background:#fbe9e7;color:#8e2a1e;border:1px solid #f2c9c4;border-radius:8px;
       padding:8px 11px;font-size:12.5px;margin-bottom:14px}
 </style></head><body>
 <form class="box" method="get" action="/">
-  <h1>Rehandle 협업 스케줄링 Web</h1>
-  <p>연구실 공용 서버입니다. 접속 토큰을 입력하세요.</p>
+  <div class="brand"><span class="tag">POLAB</span><h1>Rehandle 협업 스케줄링</h1></div>
+  <p>연구실 공용 서버입니다. 접속 토큰을 넣으세요.</p>
   __ERROR__
-  <input name="token" type="password" placeholder="접속 토큰" autofocus>
+  <input name="token" type="password" placeholder="접속 토큰" aria-label="접속 토큰" autofocus>
   <button type="submit">접속</button>
 </form></body></html>"""
 
