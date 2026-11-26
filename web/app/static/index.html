@@ -249,6 +249,19 @@
   .impr .box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fbfcfe}
   .impr-h{font-size:13px;font-weight:700;padding:12px 14px 0;display:flex;gap:8px;align-items:center}
   .impr-h + .impr{border-top:0;padding-top:8px}
+  .bk-grp-h{font-size:13.5px;font-weight:750;padding:14px 14px 2px;margin-top:6px;border-top:2px solid var(--line);color:var(--text)}
+  .bk-grp-h .muted{font-weight:500;font-size:12px}
+  #compare-table tr.bkgrp td,#compare-table-saved tr.bkgrp td{background:#f3f5f8;font-size:12px;padding-top:7px;padding-bottom:7px;border-top:2px solid var(--line)}
+  .bkpair{padding:10px 14px 4px}
+  .bkpair h3{font-size:13px;margin:0 0 6px}
+  .bkpair table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .bkpair th{font-size:11.5px;color:var(--muted);font-weight:600;text-align:right;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .bkpair th:first-child,.bkpair td:first-child{text-align:left}
+  .bkpair th.grp{text-align:center;border-bottom:1px solid var(--line)}
+  .bkpair td{text-align:right;padding:5px 8px;border-bottom:1px solid #eef0f3;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bkpair td.sep,.bkpair th.sep{border-left:1px solid var(--line)}
+  .bkpair .good{color:var(--ok);font-weight:650} .bkpair .bad{color:var(--err);font-weight:650} .bkpair .warn{color:#b54708;font-weight:650}
+  .bkpair .ref{display:block;font-size:10.5px;color:var(--muted);font-weight:400}
   .impr.roll{border-top:1px dashed #e6defc}
   .impr.roll .box{background:#faf8ff;border-color:#e6defc}
   .impr.roll .k{color:#6d28d9}
@@ -361,7 +374,7 @@
             <button class="ghost" id="btn-preset">Toy 12작업</button>
             <button class="ghost" id="btn-preset-small">소형 5작업</button>
             <button class="ghost" id="btn-real">실데이터 가져오기</button>
-            <button class="ghost" id="btn-sets" title="지금 실험 세트가 맨 앞: exp2026u (크레인 쓸 수 없는 시간 포함, 주 실험) · exp2026 (본 작업만, 비교용) — 작업 레코드 · 바쁜 달 2026-07~09 + 한가한 달 대조, 3 · 5시간. 뒤는 참고용">실험 세트</button>
+            <button class="ghost" id="btn-sets" title="지금 실험 세트가 맨 앞: exp2026 3 · 5시간 — 작업 레코드 · 바쁜 달 2026-07~09 + 한가한 달 대조. 크레인을 쓸 수 없는 시간 BK 를 넣은 한 벌이고 실행 때 BK 포함 / 본 작업만 / 둘 다. 뒤는 참고용">실험 세트</button>
           </span>
         </h2>
         <div class="body" id="set-panel" style="display:none;border-bottom:1px solid var(--line);background:#fbfaff">
@@ -591,6 +604,16 @@
               <div class="hint">공정한 비교를 위해 실행마다 하나로 맞춰 두 모델에 같이 넣습니다.
                 트럭 대기 = 트럭 출발 − 도착 (DS·GI 는 집는 순간, LD·GO 는 내려놓는 순간 출발).</div>
             </div>
+            <div id="bk-mode-box" style="display:none">
+              <label class="lbl">크레인을 쓸 수 없는 시간 BK <span class="muted" id="bk-mode-count"></span></label>
+              <select id="run-bk">
+                <option value="both" selected>둘 다 돌려 나란히 보기</option>
+                <option value="bk">BK 포함만 (실제 크레인 여유)</option>
+                <option value="main">본 작업만 (BK 를 뺀 같은 인스턴스)</option>
+              </select>
+              <div class="hint">데이터는 한 벌(BK 포함)입니다. 본 작업만은 실행할 때 BK 를 뺍니다 — 크레인 시작 위치 · 준비 시각은 그대로.
+                둘 다면 모델마다 두 번 돌아 시간이 두 배입니다.</div>
+            </div>
           </div>
           <div id="method-list"></div>
           <div id="validation"></div>
@@ -611,6 +634,7 @@
         <h2>비교 <span class="muted small" id="compare-obj"></span><span class="right">
           <button class="ghost" id="btn-dl-schedule" style="display:none">스케줄 CSV</button>
         </span></h2>
+        <div id="bkpair-box"></div>
         <div class="body" style="padding:0 0 6px;overflow-x:auto">
           <table id="compare-table"></table>
         </div>
@@ -1163,7 +1187,8 @@ function renderSets(){
   const nBusy = d.rows.filter(r => r.period === 'busy').length, nQuiet = d.rows.filter(r => r.period === 'quiet').length;
   const expBox = d.current ? `<div class="exp-box"><b>지금 할 실험</b> · ${esc(d.experiments || '')}
       ${nBusy || nQuiet ? ` · 바쁜 달(2026-07~09) <b>${nBusy}</b> · 한가한 달 대조(2026-04~05) <b>${nQuiet}</b>` : ''}
-      <div class="small muted" style="margin-top:3px">정적(E1)은 '비교군 MIP · 협업 MIP · 협업 MIP · 순서 교환' (지원 끄면 A · C), 롤링(E2)은 '롤링 · …' 방법을 고르세요.
+      <div class="small muted" style="margin-top:3px">데이터는 한 벌(크레인을 쓸 수 없는 시간 BK 포함)이고, 실행할 때 <b>BK 포함 / 본 작업만 / 둘 다</b>를 고릅니다 (기본 둘 다 → 같은 표 · Gantt 에 나란히).
+      정적(E1)은 '비교군 MIP · 협업 MIP · 협업 MIP · 순서 교환' (지원 끄면 A · C), 롤링(E2)은 '롤링 · …' 방법을 고르세요.
       서버 일괄: <code>run_rolling.py --set ${esc(d.set)} …</code> (SERVER.md 8절). 파일이 없으면 Mac 에서 <code>make_record_sets.py all</code> → rsync.</div></div>` : '';
   $('#set-box').innerHTML = tabs + expBox + `
     <div class="gentitle" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${esc(d.title)}
@@ -1186,7 +1211,7 @@ function renderSets(){
           ${real ? `<th>날짜 · 시각</th><th>블록</th>${nBusy || nQuiet ? '<th>기간</th>' : ''}` : ''}
           <th class="num" title="DS · LD · GI · GO">작업</th>
           <th class="num" title="적하(LD) / 반출(GO) rehandle 수">RH 적하/반출</th>
-          <th class="num" title="평균 부하 ρ (작업량 ÷ 시간 창)">부하 SC / LC</th>
+          <th class="num" title="평균 부하 ρ (작업량 ÷ 시간 창). BK 가 있으면 본 작업만 → BK 포함">부하 SC / LC${d.rows.some(r => r.rho_sc_main != null) ? ' <span class="muted">본 작업만→BK 포함</span>' : ''}</th>
           <th class="num" title="1시간 창(15분씩 밀며)에 도착한 작업의 작업량 ÷ 1시간 의 최댓값 — 몰림 정도. 1 을 넘으면 그 시간엔 일이 넘침">가장 바쁜 1시간</th>
           ${d.rows.some(r => r.bk_share_sc != null) ? `<th class="num" title="크레인을 쓸 수 없는 시간 BK (모형 밖 AH · RH · BTB) 가 구간에서 차지하는 비율">쓸 수 없는 시간 SC / LC</th>` : ''}
           <th title="시간별 도착 수 (위 파랑 = SC · AGV, 아래 주황 = LC · 외부트럭)">시간별 도착</th>
@@ -1196,7 +1221,7 @@ function renderSets(){
           <td><span class="ctag ${tag(r.group)}">${esc(r.group)}</span></td><td>${real ? esc(r.key || '') : `${esc(r.label)} #${esc(r.key.split('_').pop())}`}</td>
           ${real ? (w => `<td>${w ? esc(w.date + ' ' + w.time) : '–'}</td><td>${w ? esc(w.block) : '–'}</td>${nBusy || nQuiet ? `<td>${r.period ? `<span class="ptag ${esc(r.period)}">${r.period === 'busy' ? '바쁜 달' : '한가한 달'}</span>` : ''}</td>` : ''}`)(setWhen(r)) : ''}
           <td class="num">${r.n_ds}·${r.n_ld}·${r.n_gi}·${r.n_go}</td><td class="num">${r.rh_ld} / ${r.rh_go}</td>
-          <td class="num">${r.rho_sc.toFixed(2)} / ${r.rho_lc.toFixed(2)}</td>
+          <td class="num">${r.rho_sc_main != null ? `${r.rho_sc_main.toFixed(2)}→${r.rho_sc.toFixed(2)} / ${r.rho_lc_main.toFixed(2)}→${r.rho_lc.toFixed(2)}` : `${r.rho_sc.toFixed(2)} / ${r.rho_lc.toFixed(2)}`}</td>
           <td class="num">${r.rho_peak_sc==null ? '–' : `${r.rho_peak_sc.toFixed(2)} / ${r.rho_peak_lc.toFixed(2)}`}</td>
           ${d.rows.some(x => x.bk_share_sc != null) ? `<td class="num">${r.bk_share_sc==null ? '–' : `${Math.round(r.bk_share_sc*100)} / ${Math.round(r.bk_share_lc*100)}%`}</td>` : ''}
           <td>${setSpark(r)}</td>${real ? `<td class="num">${r.actual_wait == null || !r.jobs ? '–' : (r.actual_wait / r.jobs / 60).toFixed(1) + '분'}</td>`
@@ -1553,8 +1578,12 @@ let validateTimer = null;
 function validate(){
   clearTimeout(validateTimer);
   validateTimer = setTimeout(async () => {
-    const res = await post('/api/validate', {instance: readInstance()});
+    const inst = readInstance();
+    const res = await post('/api/validate', {instance: inst});
     const v = res.validation || {errors:[],warnings:[]};
+    const nBk = [...(inst.seq_sc||[]), ...(inst.seq_lc||[])].filter(j => j.type==='BK').length;
+    $('#bk-mode-box').style.display = nBk ? '' : 'none';
+    $('#bk-mode-count').textContent = nBk ? `(이 인스턴스 ${nBk}개)` : '';
     let html = '';
     if (v.errors.length) html += `<div class="msg err"><b>오류</b><br>${v.errors.map(esc).join('<br>')}</div>`;
     if (v.warnings.length) html += `<div class="msg warn"><b>경고</b><br>${v.warnings.map(esc).join('<br>')}</div>`;
@@ -1582,7 +1611,7 @@ $('#btn-run').onclick = async () => {
   const body = {
     instance: readInstance(), methods, options: collectOptions(), objective: state.objective,
     save_result: $('#save-result').checked, save_instance: $('#save-instance').checked,
-    label: $('#run-label').value, owner: $('#run-owner').value,
+    label: $('#run-label').value, owner: $('#run-owner').value, bk_mode: $('#run-bk').value,
   };
   const {run_id} = await post('/api/run', body);
   state.job = run_id;
@@ -1644,7 +1673,7 @@ async function poll(runId){
     $('#run-status').innerHTML = '<span class="spinner"></span> 대기 중' +
       (snap.queue_position > 1 ? ` (앞에 ${snap.queue_position-1}건)` : ' — 다음 차례입니다');
   } else {
-    $('#run-status').innerHTML = `<span class="spinner"></span> ${esc(snap.current||'')} 실행 중 (${snap.progress}/${snap.total})`;
+    $('#run-status').innerHTML = `<span class="spinner"></span> ${esc(rkeyLabel(snap.current||''))} 실행 중 (${snap.progress}/${snap.total})`;
   }
   if ((snap.limit_notes||[]).length)
     $('#limit-info').innerHTML = snap.limit_notes.map(n=>`<span class="pill warn">${esc(n)}</span>`).join(' ');
@@ -1658,6 +1687,66 @@ async function poll(runId){
 
 // ---------------------------------------------------------------- results
 const M = r => r.metrics || {};
+// 크레인을 쓸 수 없는 시간 BK (2026-11-26): 데이터는 한 벌, 실행 때 BK 포함 / 본 작업만 을 같이 돌려 나란히 본다.
+// 결과 key(method) = 'coop@bk' · 'coop@main', base_method = 'coop', variant = 'bk' | 'main' (BK 가 없는 인스턴스는 '')
+const BK_LABEL = {bk: 'BK 포함', main: '본 작업만'};
+const BASE = r => r.base_method || r.method;
+const VAR = r => r.variant || '';
+const LBL = r => VAR(r) ? String(r.label||'').replace(/ · (BK 포함|본 작업만)$/, '') : r.label;
+function bkGroups(rs){
+  return [...new Set(rs.map(VAR))].map(v => ({v, label: BK_LABEL[v] || '', rs: rs.filter(r => VAR(r) === v)}));
+}
+function rkeyLabel(k){
+  const [b, v] = String(k||'').split('@');
+  const m = ((state.config||{}).methods||[]).find(x => x.key === b);
+  return (m ? m.label : b) + (v ? ' · ' + (BK_LABEL[v] || v) : '');
+}
+// Gantt 는 같은 모델의 BK 포함 · 본 작업만 을 붙여서
+function bkInterleave(rs){
+  const order = [...new Set(rs.map(BASE))], vo = ['', 'bk', 'main'];
+  return rs.slice().sort((a, b) => order.indexOf(BASE(a)) - order.indexOf(BASE(b)) || vo.indexOf(VAR(a)) - vo.indexOf(VAR(b)));
+}
+const BK_GRP_NOTE = {bk: '크레인을 쓸 수 없는 시간(모형 밖 AH · RH · BTB)을 실제 자리 · 실제 처리시간으로 넣은 시뮬레이션',
+                     main: '같은 인스턴스에서 BK 를 뺀 시뮬레이션 (크레인 시작 위치 · 준비 시각은 같음)'};
+// 두 시뮬레이션 나란히: 모델 × (BK 포함, 본 작업만)
+function bkPairHTML(rs, act){
+  const g = Object.fromEntries(bkGroups(rs).map(x => [x.v, x.rs]));
+  if (!g.bk || !g.main) return '';
+  const pick = (v, k) => g[v].find(r => BASE(r) === k && r.makespan != null);
+  const keys = [...new Set(rs.map(BASE))].filter(k => pick('bk', k) || pick('main', k));
+  if (!keys.length) return '';
+  const hasAct = !!(act && act.truck_wait_sum);
+  const tw = r => r ? M(r).truck_wait_sum : null;
+  const pc = (x, b) => (x == null || b == null || !b) ? null : 100 * (x - b) / b;
+  const sg = v => v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
+  const cl = (v, good) => v == null ? '' : (Math.abs(v) < 0.05 ? '' : ((v < 0) === good ? 'good' : 'bad'));
+  // 같은 모드 안의 기준: 롤링 협업 방법 → 롤링 · 고정 순서 · 협업 없음, 다른 롤링 → 롤링 비교군, 정적 → 비교군
+  const refKey = (k, r) => ROLL_COOP.includes(k) ? 'rolling_nohelp'
+    : (M(r).rolling ? (k === 'rolling_baseline' || k === 'rolling_nohelp' ? null : 'rolling_baseline') : (k === 'baseline' ? null : 'baseline'));
+  const REFNAME = {rolling_nohelp: '협업 없음 대비', rolling_baseline: '롤링 비교군 대비', baseline: '비교군 대비'};
+  const refCell = (v, k, c = '') => {
+    const r = pick(v, k); if (!r) return `<td class="${c}">–</td>`;
+    const rk = refKey(k, r), ref = rk && pick(v, rk);
+    if (!ref) return `<td class="${c} muted">–</td>`;
+    const d = pc(tw(r), tw(ref));
+    return `<td class="${c}" title="${esc(REFNAME[rk])}: ${fmt(tw(ref))} → ${fmt(tw(r))}"><span class="${cl(d, true)}">${sg(d)}</span><span class="ref">${esc(REFNAME[rk])}</span></td>`;
+  };
+  const actCell = (v, k, c = '') => { const r = pick(v, k); if (!r) return `<td class="${c}">–</td>`;
+    const d = pc(tw(r), act.truck_wait_sum);
+    return `<td class="${c}" title="${fmt(tw(r))} vs 실제 ${fmt(act.truck_wait_sum)}"><span class="${d == null ? '' : (Math.abs(d) <= 15 ? 'good' : 'warn')}">${sg(d)}</span></td>`; };
+  const rows = keys.map(k => { const a = pick('bk', k), b = pick('main', k);
+    const lab = LBL(a || b), up = pc(tw(a), tw(b));
+    return `<tr><td><b>${esc(lab)}</b></td>
+      <td class="sep">${fmt(tw(a))}</td><td>${fmt(tw(b))}</td><td title="BK 포함 − 본 작업만, 본 작업만 대비"><span class="${up == null ? '' : (up > 0.05 ? 'warn' : '')}">${sg(up)}</span></td>
+      ${hasAct ? actCell('bk', k, 'sep') + actCell('main', k) : ''}
+      ${refCell('bk', k, 'sep')}${refCell('main', k)}</tr>`; }).join('');
+  return `<div class="bkpair"><h3>BK 포함 vs 본 작업만 <span class="muted small" style="font-weight:500">— 같은 인스턴스를 두 시뮬레이션으로. Σ 트럭 대기 (s)</span></h3>
+    <div style="overflow-x:auto"><table><thead>
+      <tr><th></th><th class="grp sep" colspan="3">Σ 트럭 대기</th>${hasAct ? '<th class="grp sep" colspan="2" title="(방법 − 실제) / 실제. 협업 없음 · 비교군이 0 에 가까우면 현재 운영을 잘 재현">실제 기록 대비</th>' : ''}<th class="grp sep" colspan="2" title="같은 모드 안에서의 개선. 롤링 협업 방법은 협업 없음 대비(협업 효과), 나머지는 비교군 대비">같은 모드 기준 대비</th></tr>
+      <tr><th>모델</th><th class="sep">BK 포함</th><th>본 작업만</th><th title="BK 가 늘린 대기 = (BK 포함 − 본 작업만) / 본 작업만">BK 몫</th>${hasAct ? '<th class="sep">BK 포함</th><th>본 작업만</th>' : ''}<th class="sep">BK 포함</th><th>본 작업만</th></tr>
+    </thead><tbody>${rows}</tbody></table></div>
+    <div class="small muted" style="margin-top:4px">BK 몫 = 크레인을 쓸 수 없는 시간 때문에 늘어난 대기. 실제 기록 대비가 ±15% 안이면 초록.</div></div>`;
+}
 // 휴리스틱: 같은 문제를 푼 MIP 대비 (comparison.py). RPD 는 MIP 가 최적일 때만.
 function mipCmp(r){
   const m = M(r);
@@ -1689,19 +1778,19 @@ function vsActualHTML(r, act){
        + `대기 <b class="${cls(w)}">${sg(w)}</b><br>ms <b class="${cls(ms)}">${sg(ms)}</b></span>`;
 }
 function compareTableHTML(rs, act){
-  const ok = rs.filter(r => r.makespan != null);
-  const bestMs = ok.length ? Math.min(...ok.map(r=>r.makespan)) : null;
-  const bestOf = k => { const v = ok.map(r=>M(r)[k]).filter(v=>typeof v==='number'); return v.length ? Math.min(...v) : null; };
-  const bestTw = bestOf('truck_wait_sum'), bestGw = bestOf('go_wait_sum');
-  const B = (r,k,b) => (M(r)[k]===b && ok.length>1) ? 'best' : '';
   const hasAct = !!(act && act.makespan != null && act.truck_wait_sum != null);
-  return `<thead><tr>
-      <th>모델</th><th>상태</th><th class="num">makespan</th><th class="num">Σ 트럭 대기</th>
-      <th class="num">내부 DS·LD</th><th class="num">외부 GI·GO</th><th class="num">GO만</th>${hasAct ? '<th class="num" title="같은 구간 실제 기록 대비 (방법 − 실제) / 실제. 음수 = 실제보다 적음">실제 기록 대비</th>' : ''}<th class="num">지원 RH</th><th class="num" title="지원 rehandle 시간 중 원래 크레인이 다른 작업을 하던 시간 / 원래 크레인이 rehandle 을 기다린 시간">겹침 / 대기</th><th class="num">MIP 대비</th><th class="num">목적값</th>
-      <th class="num">bound</th><th class="num">gap</th><th class="num">solve(s)</th>
-      <th class="num">vars</th><th class="num">constrs</th></tr></thead><tbody>
-    ${rs.map(r => `<tr>
-      <td><b>${esc(r.label)}</b></td><td>${statusPill(r.status)}</td>
+  const groups = bkGroups(rs), multi = groups.length > 1 || !!(groups[0] && groups[0].v);
+  const ncol = 16 + (hasAct ? 1 : 0);
+  const body = groups.map(g => {
+    // 가장 좋은 값은 같은 모드 안에서만 (BK 포함과 본 작업만은 다른 문제)
+    const ok = g.rs.filter(r => r.makespan != null);
+    const bestMs = ok.length ? Math.min(...ok.map(r=>r.makespan)) : null;
+    const bestOf = k => { const v = ok.map(r=>M(r)[k]).filter(v=>typeof v==='number'); return v.length ? Math.min(...v) : null; };
+    const bestTw = bestOf('truck_wait_sum'), bestGw = bestOf('go_wait_sum');
+    const B = (r,k,b) => (M(r)[k]===b && ok.length>1) ? 'best' : '';
+    const hdr = multi ? `<tr class="bkgrp"><td colspan="${ncol}"><b>${esc(g.label)}</b> <span class="muted">— ${esc(BK_GRP_NOTE[g.v]||'')}</span></td></tr>` : '';
+    return hdr + g.rs.map(r => `<tr>
+      <td><b>${esc(multi ? LBL(r) : r.label)}</b></td><td>${statusPill(r.status)}</td>
       <td class="num ${r.makespan===bestMs&&ok.length>1?'best':''}">${fmt(r.makespan)}</td>
       <td class="num ${B(r,'truck_wait_sum',bestTw)}">${fmt(M(r).truck_wait_sum)}</td>
       <td class="num">${fmt(M(r).truck_wait_internal)}</td><td class="num">${fmt(M(r).truck_wait_external)}</td>
@@ -1713,7 +1802,14 @@ function compareTableHTML(rs, act){
       <td class="num">${fmt(r.objective)}</td><td class="num">${fmt(r.best_bound)}</td>
       <td class="num">${r.mip_gap==null?'–':(r.mip_gap*100).toFixed(2)+'%'}</td>
       <td class="num">${fmt(r.solve_time)}</td><td class="num">${fmt(r.num_vars)}</td>
-      <td class="num">${fmt(r.num_constraints)}</td></tr>`).join('')}${hasAct ? actualRowHTML(act) : ''}</tbody>`;
+      <td class="num">${fmt(r.num_constraints)}</td></tr>`).join('');
+  }).join('');
+  return `<thead><tr>
+      <th>모델</th><th>상태</th><th class="num">makespan</th><th class="num">Σ 트럭 대기</th>
+      <th class="num">내부 DS·LD</th><th class="num">외부 GI·GO</th><th class="num">GO만</th>${hasAct ? '<th class="num" title="같은 구간 실제 기록 대비 (방법 − 실제) / 실제. 음수 = 실제보다 적음">실제 기록 대비</th>' : ''}<th class="num">지원 RH</th><th class="num" title="지원 rehandle 시간 중 원래 크레인이 다른 작업을 하던 시간 / 원래 크레인이 rehandle 을 기다린 시간">겹침 / 대기</th><th class="num">MIP 대비</th><th class="num">목적값</th>
+      <th class="num">bound</th><th class="num">gap</th><th class="num">solve(s)</th>
+      <th class="num">vars</th><th class="num">constrs</th></tr></thead><tbody>
+    ${body}${hasAct ? actualRowHTML(act) : ''}</tbody>`;
 }
 
 // 롤링 결과와 짝지을 정적(정보를 처음부터 다 아는) 결과
@@ -1741,8 +1837,8 @@ function rollingCardsHTML(r, rs){
   const dSum = delay.reduce((a,b)=>a+b,0), dAvg = delay.length ? dSum/delay.length : 0;
   const ext = m.truck_wait_external || 0;
   // ④ 정보 손실: 같은 방법의 정적 결과와 비교 (조건이 같을 때만 의미)
-  const pk = ROLL_PAIR[r.method], st = pk && rs.find(x => x.method===pk && x.makespan!=null && !M(x).rolling);
-  const ref = ROLL_COOP.includes(r.method) ? rs.find(x => x.method==='rolling_nohelp' && x.makespan!=null) : null;
+  const pk = ROLL_PAIR[BASE(r)], st = pk && rs.find(x => BASE(x)===pk && x.makespan!=null && !M(x).rolling);
+  const ref = ROLL_COOP.includes(BASE(r)) ? rs.find(x => BASE(x)==='rolling_nohelp' && x.makespan!=null) : null;
   let infoBox = '';
   if (st){
     const ms = M(st), stH = ms.ld_lookahead == null ? null : +ms.ld_lookahead;
@@ -1796,14 +1892,20 @@ function rollBaseHTML(r){
 }
 
 function improvementHTML(rs){
-  const sbase = rs.find(r => r.method==='baseline' && r.makespan!=null);
-  const rbase = rs.find(r => r.method==='rolling_baseline' && r.makespan!=null);
-  const others = rs.filter(r => r.method!=='baseline' && r.makespan!=null);
+  const groups = bkGroups(rs);
+  if (groups.length < 2 && !(groups[0] && groups[0].v)) return improvementGroupHTML(rs);
+  return groups.map(g => { const inner = improvementGroupHTML(g.rs);
+    return inner ? `<div class="bk-grp-h">${esc(g.label)} <span class="muted">— ${esc(BK_GRP_NOTE[g.v]||'')}</span></div>` + inner : ''; }).join('');
+}
+function improvementGroupHTML(rs){
+  const sbase = rs.find(r => BASE(r)==='baseline' && r.makespan!=null);
+  const rbase = rs.find(r => BASE(r)==='rolling_baseline' && r.makespan!=null);
+  const others = rs.filter(r => BASE(r)!=='baseline' && r.makespan!=null);
   if (!others.length || (!sbase && !others.some(r => M(r).rolling))) return '';
   return others.map(r => {
     const head = `<div class="impr-h">${esc(r.label)}${M(r).rolling ? ' <span class="tag">롤링</span>' : ''}</div>`;
     const roll = M(r).rolling ? rollingCardsHTML(r, rs) : '';
-    if (r.method==='rolling_baseline') return head + rollBaseHTML(r) + roll;
+    if (BASE(r)==='rolling_baseline') return head + rollBaseHTML(r) + roll;
     // 롤링 방법은 같은 정보 조건의 롤링 비교군과, 정적 방법은 정적 비교군과 비교
     const base = (M(r).rolling && rbase) ? rbase : sbase;
     const bname = (M(r).rolling && rbase) ? '롤링 비교군' : '비교군';
@@ -1848,11 +1950,13 @@ function renderResults(results = state.results, logs = state.logs, opts = {}){
   ['#compare-card','#gantt-card','#detail-card'].forEach(s => $(s).style.display = rs.length?'':'none');
   if (!rs.length) { $('#figure-card').style.display='none'; return; }
   $('#compare-obj').textContent = `목적함수: ${OBJ_LABEL[state.objective]||state.objective}`;
-  $('#compare-table').innerHTML = compareTableHTML(rs, opts.actual !== undefined ? opts.actual
-      : (state.runInstance && state.runInstance.meta ? state.runInstance.meta.actual : null));
+  const act = opts.actual !== undefined ? opts.actual
+      : (state.runInstance && state.runInstance.meta ? state.runInstance.meta.actual : null);
+  $('#bkpair-box').innerHTML = bkPairHTML(rs, act);
+  $('#compare-table').innerHTML = compareTableHTML(rs, act);
   $('#impr-box').innerHTML = improvementHTML(rs);
   renderFigures($('#figure-card'), $('#figure-tabs'), $('#figure-body'), rs, opts);
-  $('#gantt-body').innerHTML = ganttStack(rs);
+  $('#gantt-body').innerHTML = ganttStack(bkInterleave(rs));
   renderDetail($('#detail-tabs'), $('#detail-body'), rs, logs, opts);
 }
 
@@ -2093,9 +2197,11 @@ async function loadRuns(){ showRunList(); state.runs = (await api('/api/runs')).
 function resultChips(summary){
   const ok = (summary||[]).filter(s=>s.makespan!=null);
   const best = ok.length ? Math.min(...ok.map(s=>s.makespan)) : null;
-  const base = (summary||[]).find(s=>s.method==='baseline');
+  // BK 포함 / 본 작업만 을 같이 돌린 실행은 같은 모드의 비교군과
+  const baseOf = s => (summary||[]).find(x => (x.base_method||x.method)==='baseline' && (x.variant||'')===(s.variant||''));
   return (summary||[]).map(s => {
-    const d = (base && s.method!=='baseline') ? pct(base.truck_wait, s.truck_wait) : null;
+    const base = baseOf(s);
+    const d = (base && (s.base_method||s.method)!=='baseline') ? pct(base.truck_wait, s.truck_wait) : null;
     return `<span class="resultchip${s.makespan===best&&ok.length>1?' best-chip':''}">
       ${esc(s.label||s.method)} ${statusPill(s.status)}
       <span>ms <b>${fmt(s.makespan)}</b></span><span>트럭대기 <b>${fmt(s.truck_wait)}</b></span>
@@ -2145,10 +2251,11 @@ async function openRun(runId){
       </span></h2>
       <div class="body small muted">${stamp(run.created_at)} · ${run.owner?`실행자 <b>${esc(run.owner)}</b> · `:''}인스턴스
         <b>${esc(run.instance_name||run.instance_id||'')}</b> · ${run.num_jobs}작업 · RH ${run.num_rehandles} · run_id <code>${esc(runId)}</code></div>
-      <div style="overflow-x:auto;padding:0 0 6px"><table>${compareTableHTML(rs, ((run.instance||{}).meta||{}).actual)}</table></div>
+      ${bkPairHTML(rs, ((run.instance||{}).meta||{}).actual)}
+      <div style="overflow-x:auto;padding:0 0 6px"><table id="compare-table-saved">${compareTableHTML(rs, ((run.instance||{}).meta||{}).actual)}</table></div>
       ${improvementHTML(rs)}
     </div>
-    <div class="card"><h2>스케줄 비교 (공통 Gantt)</h2><div class="body">${ganttStack(rs)}</div></div>
+    <div class="card"><h2>스케줄 비교 (공통 Gantt)</h2><div class="body">${ganttStack(bkInterleave(rs))}</div></div>
     <div class="card" data-role="figure-card" style="display:none"><h2>노트북 원본 차트</h2>
       <div class="tabs" data-role="figure-tabs"></div><div class="body" data-role="figure-body"></div></div>
     <div class="card"><h2>상세 / 로그</h2><div class="tabs" data-role="detail-tabs"></div><div class="body" data-role="detail-body"></div></div>`;
@@ -2291,7 +2398,7 @@ function visibleRuns(){
   return q ? TBL.rows.filter(r => [r.label, r.instance_name, r.owner, r.instance_id].some(v => String(v||'').toLowerCase().includes(q))) : TBL.rows;
 }
 function renderPickCount(){ $('#tbl-pick-count').textContent = `${TBL.pick.length} / ${TBL.rows.length} 선택됨`; }
-const methodLabel = k => (TBL.methods.find(m => m.key===k) || {}).label || k;
+const methodLabel = k => (TBL.methods.find(m => m.key===k) || {}).label || rkeyLabel(k);
 function renderPicker(){
   const rows = visibleRuns(), chosen = new Set(TBL.pick), box = $('#tbl-pick-list');
   if (!TBL.rows.length) { box.innerHTML = '<div class="muted small" style="padding:14px">저장된 실행 결과가 없습니다.</div>'; renderPickCount(); return; }
@@ -2329,12 +2436,13 @@ function cellValue(row, key, metric){
   if (metric==='gap') return typeof c.gap==='number' ? c.gap*100 : null;
   if (metric==='status') return c.status || null;
   if (metric.startsWith('impr_')) {
-    if (key==='baseline') return null;
-    const b = row.methods.baseline; if (!b) return null;
+    const [bk, vv] = key.split('@');       // 'coop@main' → 같은 모드의 'baseline@main'
+    if (bk==='baseline') return null;
+    const b = row.methods[vv ? 'baseline@' + vv : 'baseline']; if (!b) return null;
     const f = {impr_ms:'makespan', impr_tw:'truck_wait', impr_gw:'go_wait'}[metric];
     return pct(b[f], c[f]);
   }
-  if (metric==='assist') return (c.n_rh!=null && key!=='baseline') ? c.assist : null;
+  if (metric==='assist') return (c.n_rh!=null && key.split('@')[0]!=='baseline') ? c.assist : null;
   if (metric==='dev') return c.rpd != null ? c.rpd : (c.dev != null ? c.dev : null);
   return c[metric] ?? null;
 }
@@ -2406,7 +2514,9 @@ function buildExports(rows, methods, metrics){
   const texEsc = s => String(s ?? '').replace(/([&%$#_{}])/g,'\\$1').replace(/–/g,'--').replace(/\*/g,'$^{*}$');
   const align = 'lrrr' + methods.map(()=>metrics.map(k=>METRIC_DEFS[k].w==='right'?'r':'l').join('')).join('');
   const span = metrics.length;
-  const texLabel = m => m.key==='baseline' ? 'Baseline' : (m.key==='coop' ? 'Cooperative' : (m.key==='coop_swap' ? 'Cooperative + swap' : m.key));
+  const texLabel = m => { const [k, v] = m.key.split('@');
+    const n = k==='baseline' ? 'Baseline' : (k==='coop' ? 'Cooperative' : (k==='coop_swap' ? 'Cooperative + swap' : k));
+    return v ? `${n} (${v==='bk' ? 'with BK' : 'main only'})` : n; };
   let grp = ' & & & '; const cmid = []; let col = 5;
   methods.forEach((m,i) => { grp += (i?' & ':'') + `\\multicolumn{${span}}{c}{${texLabel(m)}}`; cmid.push(`\\cmidrule(lr){${col}-${col+span-1}}`); col += span; });
   grp += ' \\\\';

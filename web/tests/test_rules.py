@@ -564,6 +564,54 @@ class RulesTests(unittest.TestCase):
                 if key=="coop":
                     self.assertLessEqual(r.objective,ls.objective+1e-6,seed)
 
+    def test_bk_modes(self):
+        """데이터 한 벌 (2026-11-26): without_bk = 같은 인스턴스에서 BK 만 뺌. 서버 실행 계획 · 결과 key (coop@bk · coop@main),
+        BK 없는 인스턴스는 예전과 같은 key. 같은 모드끼리만 비교 (MIP 대비 값). run_rolling 은 BK 를 트럭 대기에 넣지 않음."""
+        import tempfile, time as _t
+        from app.server import run_plan, JobManager
+        from app.registry import build_registry
+        from app.storage import Storage
+        inst=self._with_bk(1)
+        main=inst.without_bk()
+        self.assertEqual(main.num_blocked(),0); self.assertEqual(inst.num_blocked(),4)
+        self.assertEqual([j.id for j in main.jobs()],[j.id for j in inst.jobs() if j.type!="BK"])
+        self.assertEqual(main.block,inst.block); self.assertEqual(main.meta.get("bk_removed"),4)
+        self.assertEqual(inst.num_blocked(),4)                       # 원본은 그대로
+        self.assertEqual([p["rkey"] for p in run_plan(["rule_ls","coop"],inst,"both")],
+                         ["rule_ls@bk","coop@bk","rule_ls@main","coop@main"])
+        self.assertEqual([p["rkey"] for p in run_plan(["rule_ls"],inst,None)],["rule_ls@bk"])
+        self.assertEqual([p["rkey"] for p in run_plan(["rule_ls"],inst,"main")],["rule_ls@main"])
+        self.assertEqual([p["rkey"] for p in run_plan(["rule_ls"],main,"both")],["rule_ls"])
+        reg=build_registry(str(Path(__file__).resolve().parents[2]/"model"))
+        with tempfile.TemporaryDirectory() as d:
+            jm=JobManager(reg,Storage(d))
+            rid=jm.start({"instance":inst.to_dict(),"methods":["rule_ls","rolling_nohelp"],"bk_mode":"both",
+                          "options":{"rule_ls":{"time_limit":2,"draw_notebook_figure":False},
+                                     "rolling_nohelp":{"draw_notebook_figure":False}}})
+            for _ in range(600):
+                if jm.jobs[rid]["status"] not in ("queued","running"): break
+                _t.sleep(0.1)
+            rs={r["method"]:r for r in jm.jobs[rid]["results"]}
+            self.assertEqual(sorted(rs),["rolling_nohelp@bk","rolling_nohelp@main","rule_ls@bk","rule_ls@main"])
+            for k,r in rs.items():
+                self.assertEqual(r["base_method"],k.split("@")[0]); self.assertEqual(r["variant"],k.split("@")[1])
+                self.assertEqual(r["n_blocked"],4 if k.endswith("@bk") else 0)
+                self.assertEqual(any(e["kind"]=="BK" for e in r["schedule"]),k.endswith("@bk"),k)
+            direct=self.solve(reg["rule_ls"],main,objective="truck_wait",time_limit=2,draw_notebook_figure=False)
+            self.assertAlmostEqual(rs["rule_ls@main"]["objective"],direct.objective,6)
+            rec=jm.jobs[rid]["record"]; self.assertEqual(rec["bk_mode"],"both")
+            self.assertIn("rule_ls@main",Storage(d).runs_csv())
+        # run_rolling: BK 는 트럭 대기 합(wait_sum)에 안 들어감 → 목적값(트럭 대기)과 같음
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"experiments"))
+        import run_rolling as rr
+        a=argparse.Namespace(objective="truck_wait",rolling_total=0,plan_jobs=12,freeze=1,freeze_window=5,no_warm_start=False,
+                             replan_time=10,mip_time=60,threads=1,rls_time=2,rls_replan_time=1,swap_window=2,swap_fixed_ld=False,
+                             swap_fixed_ds=False,agv_info="60",replan="event",bk="both")
+        rows,_=rr.process_instance(reg,a,["roll_nohelp","full_nohelp"],"x",{"cond":"t"},inst)
+        self.assertEqual(sorted({r["bk"] for r in rows}),["BK 포함","본 작업만"])
+        for r in rows:
+            self.assertAlmostEqual(r["wait_sum"],r["objective"],delta=1.0)
+
     def test_registry_lineup(self):
         """웹 비교 모델 11개 (2026-11-26 정리): Window–Slack 없음, 규칙 LS 초기해 옵션 없음."""
         from app.registry import build_registry

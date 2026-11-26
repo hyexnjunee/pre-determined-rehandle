@@ -50,7 +50,7 @@ from . import nbrunner
 from .registry import build_registry, default_notebook_dir
 from .comparison import comparison_metrics
 from .methods.notebook_model import OBJECTIVES
-from .schema import Instance, default_instance, small_instance, validate
+from .schema import BK_MODES, Instance, default_instance, small_instance, validate
 from .storage import Storage
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -82,6 +82,20 @@ def code_versions() -> dict:
         except OSError:
             pass
     return {"ui": ui, "stale_py": sorted(stale), "started": int(SERVER_STARTED)}
+
+
+def run_plan(methods: list[str], inst: Instance, bk_mode: str | None) -> list[dict]:
+    """
+    실행 순서: (방법, 모드). 인스턴스에 BK(크레인을 쓸 수 없는 시간)가 있을 때만 모드를 나눈다.
+      bk    BK 포함 (실제 크레인 여유)        main  본 작업만 (BK 를 뺀 같은 인스턴스)
+      both  둘 다 — BK 포함을 다 돌린 뒤 본 작업만 (같은 표 · Gantt 에 나란히)
+    BK 가 없는 인스턴스는 모드 없이 한 번 (결과 key = 방법 key, 예전과 같음).
+    """
+    if not inst.num_blocked():
+        return [{"key": k, "variant": "", "rkey": k, "bk_mode": ""} for k in methods]
+    mode = bk_mode if bk_mode in ("bk", "main", "both") else "bk"
+    variants = ["bk", "main"] if mode == "both" else [mode]
+    return [{"key": k, "variant": v, "rkey": f"{k}@{v}", "bk_mode": mode} for v in variants for k in methods]
 
 
 class JobManager:
@@ -134,6 +148,11 @@ class JobManager:
             for n in notes:
                 limit_notes.append(f"[{key}] {n}")
 
+        # 크레인을 쓸 수 없는 시간 BK (2026-11-26): 데이터는 한 벌, 실행할 때 BK 포함 / 본 작업만 / 둘 다.
+        # 둘 다면 방법마다 두 번 돌려 결과 key 를 'coop@bk' · 'coop@main' 으로 나눈다 (같은 표 · Gantt 에 나란히).
+        plan = run_plan(methods, inst, payload.get("bk_mode"))
+        bk_mode = plan[0]["bk_mode"] if plan else ""
+
         run_id = "run_" + time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:4]
 
         # 실험 이름은 사용자가 정한다. 같은 이름이 이미 있으면 (2), (3) ... 을 붙여
@@ -156,6 +175,8 @@ class JobManager:
             "num_rehandles": inst.num_rehandles(),
             "objective": objective,
             "methods": methods,
+            "plan": plan,
+            "bk_mode": bk_mode,
             "options": options,
             "status": "queued",
             "current": None,
@@ -215,7 +236,9 @@ class JobManager:
             self.run_lock.release()
 
     def _run_locked(self, job: dict, inst: Instance) -> None:
-        done: dict[str, Any] = {}      # 끝난 방법론의 결과 (뒤 방법론에 넘겨준다)
+        # 끝난 방법론의 결과 (뒤 방법론에 넘겨준다). BK 포함 / 본 작업만 은 따로 (MIP 대비 값도 같은 모드끼리)
+        done_by: dict[str, dict[str, Any]] = {}
+        views = {"": inst, "bk": inst}
         try:
             if job["save_instance"]:
                 # save_instance 가 중복을 정리하면서 실제 id 를 돌려준다
@@ -224,19 +247,24 @@ class JobManager:
                     job["instance_id"] = saved_id
                     job["instance_name"] = inst.name
 
-            for idx, key in enumerate(job["methods"]):
+            for idx, step in enumerate(job["plan"]):
                 if job["cancel_requested"]:
                     print(f"\n[취소] 남은 방법론을 실행하지 않습니다 "
-                          f"({len(job['methods']) - idx}개).")
+                          f"({len(job['plan']) - idx}개).")
                     break
+                key, variant, rkey = step["key"], step["variant"], step["rkey"]
+                if variant not in views:
+                    views[variant] = inst.without_bk()
+                inst_v = views[variant]
+                done = done_by.setdefault(variant, {})
                 with self.lock:
-                    job["current"] = key
+                    job["current"] = rkey
                     job["progress"] = idx
                 method = self.registry[key]
                 options = dict(job["options"].get(key, {}))
-                print(f"\n{'=' * 60}\n[{key}] 실행 시작\n{'=' * 60}")
+                print(f"\n{'=' * 60}\n[{key}{' · ' + BK_MODES[variant] if variant else ''}] 실행 시작\n{'=' * 60}")
 
-                problems = method.check_compatibility(inst)
+                problems = method.check_compatibility(inst_v)
                 if problems:
                     result = method._new_result()
                     result.status = "SKIPPED"
@@ -246,7 +274,7 @@ class JobManager:
                     try:
                         # 앞서 끝난 방법론의 결과를 넘겨준다.
                         # (Euler 가 KAIST 가 정한 배정을 물려받는 데 쓴다)
-                        result = method.solve(inst, options,
+                        result = method.solve(inst_v, options,
                                               context={"results": dict(done)})
                     except Exception:
                         result = method._new_result()
@@ -260,7 +288,7 @@ class JobManager:
                     try:
                         from . import nbchart
                         nbdir = os.path.dirname(getattr(self.registry.get("coop"), "notebook_path", "") or "")
-                        figs, note = nbchart.draw(result, inst, nbdir)
+                        figs, note = nbchart.draw(result, inst_v, nbdir)
                         result.figures = figs
                         if note:
                             result.notes.append(note)
@@ -274,13 +302,18 @@ class JobManager:
                         result.notes.append("MIP 대비 지표 계산 실패: " + traceback.format_exc(limit=1))
 
                 data = result.to_dict(include_log=False, include_figures=False)
+                if variant:
+                    # 결과 key = 'coop@bk' · 'coop@main' (보관함 · 표 · 로그 · 그림이 이 key 로 구분)
+                    data.update(method=rkey, base_method=key, variant=variant,
+                                label=f"{data.get('label') or key} · {BK_MODES[variant]}",
+                                n_blocked=inst_v.num_blocked())
                 log = getattr(result, "log", "") or ""
                 if result.error and result.status == "ERROR":
                     log = (log + "\n===== adapter error =====\n" + result.error)
                 with self.lock:
                     job["results"].append(data)
-                    job["logs"][key] = log
-                    job["figures"][key] = list(getattr(result, "figures", []) or [])
+                    job["logs"][rkey] = log
+                    job["figures"][rkey] = list(getattr(result, "figures", []) or [])
                     job["progress"] = idx + 1
 
             record = {
@@ -296,6 +329,7 @@ class JobManager:
                 "num_rehandles": job["num_rehandles"],
                 "objective": job["objective"],
                 "options": job["options"],
+                "bk_mode": job["bk_mode"],
                 "instance": inst.to_dict(),
                 "results": job["results"],
             }
@@ -328,7 +362,7 @@ class JobManager:
                 "status": j["status"],
                 "current": j["current"],
                 "progress": j["progress"],
-                "total": len(j["methods"]),
+                "total": len(j["plan"]),
                 "created_at": j["created_at"],
                 "queue_position": (waiting.index(j["run_id"]) + 1
                                    if j["run_id"] in waiting else 0),
@@ -366,8 +400,9 @@ class JobManager:
                 "limit_notes": job["limit_notes"],
                 "current": job["current"],
                 "progress": job["progress"],
-                "total": len(job["methods"]),
-                "methods": job["methods"],
+                "total": len(job["plan"]),
+                "methods": [p["rkey"] for p in job["plan"]],
+                "bk_mode": job["bk_mode"],
                 "results": new_res,
                 "saved": job["saved"],
                 "error": job["error"],
@@ -510,6 +545,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/config":
                 return self._json({
                     "methods": [m.info() for m in self.registry.values()],
+                    "bk_modes": BK_MODES,
                     "default_instance": default_instance().to_dict(),
                     "small_instance": small_instance().to_dict(),
                     "data_dir": self.storage.data_dir,

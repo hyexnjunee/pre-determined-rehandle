@@ -29,6 +29,9 @@
   실제 기록(같은 구간에서 실제로 생긴 트럭 대기 · makespan)을 행마다 같이 남기고 report.md 에 '실제 기록과 비교' 표를 따로 만든다
 기본값 (2026-11-06): H = 60분 (--agv-info 60), 보완 ver 는 적하끼리도 교환 가능 (--swap-fixed-ld 로 고정)
 2026-11-26: Window–Slack v2 (roll_v2 · full_v2) 삭제. 지원 없음 기준은 '고정 순서 · 협업 없음' 디코더로 바뀜 (키 이름은 그대로)
+2026-11-26: 크레인을 쓸 수 없는 시간 BK — 데이터는 한 벌(exp2026 = BK 포함), --bk both(기본)면 인스턴스마다 BK 포함 · 본 작업만
+  두 시뮬레이션을 같이 돌려 행에 bk 열(BK 포함 | 본 작업만)을 남기고 report.md 에 'BK 포함 vs 본 작업만' 표를 따로 만든다.
+  BK 가 없는 인스턴스(합성 세트 등)는 한 번만 (bk 열 빈칸)
 
 지표
   gain_vs_nohelp  (롤링 무지원 − 방법) / 롤링 무지원 × 100    지원으로 줄어든 트럭 대기
@@ -50,6 +53,7 @@
   python experiments/run_rolling.py --seeds 10 --agv-info 60 --sc-gaps 584,400,300 --mip --replan-time 10
   python experiments/run_rolling.py --set rolling5h --agv-info 60 --mip-only --workers 16 --threads 4      # MIP 세 가지 비교
   python experiments/run_rolling.py --instance-files 'data/instances/*.json' --agv-info 60 --mip-only     # 실데이터 · 실제 기록 대비
+  python experiments/run_rolling.py --set exp2026_3h --methods roll_nohelp,roll_rls --bk both              # BK 포함 · 본 작업만 나란히
 """
 
 from __future__ import annotations
@@ -71,7 +75,7 @@ WEB = os.path.dirname(HERE)
 sys.path.insert(0, WEB)
 
 from app import generator                       # noqa: E402
-from app.schema import Params                   # noqa: E402
+from app.schema import BK_MODES, Params        # noqa: E402
 from app.registry import build_registry, default_notebook_dir   # noqa: E402
 from app.methods.rolling import NOHELP_FIXED                    # noqa: E402
 
@@ -204,7 +208,7 @@ def run(reg, name, inst, H, a, replan="event"):
             if typ == "LD":
                 a_parent = next((x.ready for x in r.schedule if x.task == e.parent), 0)
                 pre += e.end <= a_parent + 1e-6
-        else:
+        elif e.kind == "main":                     # BK(크레인을 쓸 수 없는 시간)는 트럭이 없으니 대기에 넣지 않음
             w = e.truck_out - e.ready
             if e.job_type == "LD":
                 ldw += w
@@ -265,6 +269,9 @@ def main():
     ap.add_argument("--jobs", default="8,12,8,8",
                     help="DS,LD,GI,GO 개수. 기본 8,12,8,8 (SC 20개 × 400 s ≈ 2.2시간: H 를 바꿔 볼 만큼 긴 구간). 빈칸이면 프리셋 그대로")
     ap.add_argument("--set", default="", help="실험 인스턴스 세트 (예: rolling5h = 5시간 균형 27 + 극단 16). 주면 생성 옵션은 무시")
+    ap.add_argument("--bk", default="both", choices=["both", "bk", "main"],
+                    help="크레인을 쓸 수 없는 시간 BK: both = BK 포함 · 본 작업만 둘 다 (기본, 같은 표에 나란히), "
+                         "bk = BK 포함만, main = 본 작업만 (BK 를 뺀 같은 인스턴스). BK 가 없는 인스턴스는 무시")
     ap.add_argument("--set-group", default="", help="세트 중 한 묶음만: 균형 | 극단 (합성) · L1 | L2 | L3 | L4 | R (real2026 · exp2026) · Q (exp2026 한가한 달)")
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--seed0", type=int, default=2000)
@@ -345,12 +352,21 @@ def main():
     print(rep)
 
 
-def process_instance(reg, a, methods, iid, info, inst):
-    """인스턴스 하나 × H × 투입 방식 전부. (행 목록, 진행 출력 줄)"""
+def bk_variants(inst, mode):
+    """BK(크레인을 쓸 수 없는 시간)가 있는 인스턴스만 모드를 나눈다. [(모드, 인스턴스)]"""
+    if not inst.num_blocked():
+        return [("", inst)]
+    vs_ = ["bk", "main"] if mode == "both" else [mode]
+    return [(v, inst if v == "bk" else inst.without_bk()) for v in vs_]
+
+
+def process_instance(reg, a, methods, iid, info, inst0):
+    """인스턴스 하나 × BK 모드 × H × 투입 방식 전부. (행 목록, 진행 출력 줄)"""
     rows, lines = [], []
-    n_ld = sum(j.r_c for j in inst.seq_sc if j.type == "LD")
-    n_go = sum(j.r_c for j in inst.seq_lc if j.type == "GO")
-    for H in floats(a.agv_info):
+    n_ld = sum(j.r_c for j in inst0.seq_sc if j.type == "LD")
+    n_go = sum(j.r_c for j in inst0.seq_lc if j.type == "GO")
+    for v, inst in bk_variants(inst0, getattr(a, "bk", "both")):
+      for H in floats(a.agv_info):
         static = {m: run(reg, m, inst, H, a) for m in methods if not m.startswith("roll")}
         for rp in strs(a.replan):
             res = {m: (static[m] if m in static else run(reg, m, inst, H, a, rp)) for m in methods}
@@ -359,8 +375,9 @@ def process_instance(reg, a, methods, iid, info, inst):
             act = actual_of(inst)
             for m, r in res.items():
                 full = res.get(PAIR.get(m, ""))
-                rows.append({"instance": iid, **info, "H": H, "replan": replan_label(rp),
-                             "jobs": inst.num_jobs(), "rh_ld": n_ld, "rh_go": n_go,
+                rows.append({"instance": iid, **info, "bk": BK_MODES.get(v, ""), "n_bk": inst.num_blocked(),
+                             "H": H, "replan": replan_label(rp),
+                             "jobs": inst.num_jobs() - inst.num_blocked(), "rh_ld": n_ld, "rh_go": n_go,
                              **r, "gain_vs_nohelp": pct(base and base["objective"], r["objective"]),
                              "gain_vs_rollbase": pct(rbase and rbase["objective"], r["objective"]),
                              **act,
@@ -372,7 +389,7 @@ def process_instance(reg, a, methods, iid, info, inst):
                                              if full and full["objective"] and r["objective"] is not None else None)})
             line = " · ".join(f"{m} {res[m]['objective']:.0f}" if res[m]["objective"] is not None
                               else f"{m} {res[m]['status']}" for m in methods)
-            lines.append(f"{iid} {json.dumps(info, ensure_ascii=False)} H={H:g} 투입 {replan_label(rp)} "
+            lines.append(f"{iid} {json.dumps(info, ensure_ascii=False)}{' [' + BK_MODES[v] + ']' if v else ''} H={H:g} 투입 {replan_label(rp)} "
                          f"RH LD{n_ld}/GO{n_go} | {line}")
     return rows, lines
 
@@ -401,15 +418,16 @@ def write_partial(out, rows):
 def summarize(rows, methods):
     by = defaultdict(list)
     for r in rows:
-        by[(r["cond"], r["H"], r["replan"], r["method"])].append(r)
+        by[(r["cond"], r.get("bk", ""), r["H"], r["replan"], r["method"])].append(r)
     mean = lambda xs: round(statistics.mean(xs), 2) if xs else None
     out = []
     conds = list(dict.fromkeys(r["cond"] for r in rows))
     reps = list(dict.fromkeys(r["replan"] for r in rows))
-    for (cond, H, rp, m), rs in by.items():
+    bks = ["BK 포함", "본 작업만", ""]
+    for (cond, bk, H, rp, m), rs in by.items():
         ok = [r for r in rs if r["objective"] is not None]
         out.append({
-            "condition": cond, "H": H, "replan": rp, "method": m, "n": len(rs), "solved": len(ok),
+            "condition": cond, "bk": bk, "H": H, "replan": rp, "method": m, "n": len(rs), "solved": len(ok),
             "objective": mean([r["objective"] for r in ok]),
             "gain_vs_nohelp_pct": mean([r["gain_vs_nohelp"] for r in ok if r["gain_vs_nohelp"] is not None]),
             "gain_vs_rollbase_pct": mean([r["gain_vs_rollbase"] for r in ok if r.get("gain_vs_rollbase") is not None]),
@@ -436,7 +454,7 @@ def summarize(rows, methods):
             "replans": mean([r["replans"] for r in ok if r["replans"] is not None]),
             "sec": mean([r["sec"] for r in rs]),
         })
-    out.sort(key=lambda x: (conds.index(x["condition"]), x["H"], reps.index(x["replan"]), methods.index(x["method"])))
+    out.sort(key=lambda x: (conds.index(x["condition"]), bks.index(x["bk"]), x["H"], reps.index(x["replan"]), methods.index(x["method"])))
     return out
 
 
@@ -455,11 +473,11 @@ def report(summary, a):
              f" · 작업 지시 동결 {a.freeze}개" + (f" ({a.freeze_window:g}분 안)" if a.freeze and a.freeze_window else "")
              + f" · 직전 계획 초기해 {'끔' if a.no_warm_start else '켬'}"
              + (f" · 순서 교환(보완 ver) K={a.swap_window}, 고정 = {swap_fixed_text(a)}" if any(m in SWAP_LIKE for m in summary_methods(summary)) else ""), "",
-             "| 조건 | H(분) | 투입 | 방법 | 풀림/n | 목적값 | makespan | 롤링 비교군 대비 % | 무지원 대비 % | 정보 손실 % | 실제 기록 대비 % | 적하 지원 | 반출 지원 | 미리 끝낸 적하 RH | RH(LD/GO) | 교환 쌍 (적하끼리) | AGV 대기 | 그중 적하 | ET 대기 | 재계획 | 동결 | 시간 s |",
-             "|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
+             "| 조건 | BK | H(분) | 투입 | 방법 | 풀림/n | 목적값 | makespan | 롤링 비교군 대비 % | 무지원 대비 % | 정보 손실 % | 실제 기록 대비 % | 적하 지원 | 반출 지원 | 미리 끝낸 적하 RH | RH(LD/GO) | 교환 쌍 (적하끼리) | AGV 대기 | 그중 적하 | ET 대기 | 재계획 | 동결 | 시간 s |",
+             "|---|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
     for s in summary:
         sw = "–" if s.get("n_swaps") is None else f"{f(s['n_swaps'])} ({f(s.get('n_swaps_ld'))})"
-        lines.append(f"| {s['condition']} | {s['H']:g} | {s['replan'] if s['method'].startswith('roll') else '–'} | {s['method']} | {s['solved']}/{s['n']} | {f(s['objective'], 0)} | "
+        lines.append(f"| {s['condition']} | {s.get('bk') or '–'} | {s['H']:g} | {s['replan'] if s['method'].startswith('roll') else '–'} | {s['method']} | {s['solved']}/{s['n']} | {f(s['objective'], 0)} | "
                      f"{f(s.get('makespan'), 0)} | "
                      f"{f(s['gain_vs_rollbase_pct'])} | {f(s['gain_vs_nohelp_pct'])} | {f(s['voi_vs_full_pct'])} | {f(s['vs_actual_pct'])} | "
                      f"{f(s['ld_assist'])} | {f(s['go_assist'])} | "
@@ -474,8 +492,36 @@ def report(summary, a):
               "- full_* 은 '모든 도착을 처음부터 안다' 는 비현실적 기준. 단 rehandle 허용 시각(반출 = 도착 뒤, 적하 = 도착 H분 전부터)은 롤링과 같음",
               "- 보완 ver: full_swap = 협업 + 본 작업 순서 교환, full_swaponly = 교환만 (지원 없음), roll_swap = 롤링 협업 + 교환. "
               f"고정 = {swap_fixed_text(a)}. 교환 쌍 = 최종 순서에서 원래 순서와 뒤바뀐 본 작업 쌍 수 (괄호 = 그중 적하끼리)"]
+    lines += bk_report(summary)
     lines += actual_report(summary)
     return "\n".join(lines) + "\n"
+
+
+def bk_report(summary):
+    """같은 조건 · H · 투입 · 방법의 BK 포함 / 본 작업만 을 한 줄에 (두 시뮬레이션 나란히)."""
+    by = {(s["condition"], s["H"], s["replan"], s["method"], s.get("bk", "")): s for s in summary}
+    keys = list(dict.fromkeys((s["condition"], s["H"], s["replan"], s["method"]) for s in summary
+                              if (*(s["condition"], s["H"], s["replan"], s["method"]), "BK 포함") in by
+                              and (*(s["condition"], s["H"], s["replan"], s["method"]), "본 작업만") in by))
+    if not keys:
+        return []
+    f = lambda v, d=0: "–" if v is None else f"{v:.{d}f}"
+    g = lambda v: "–" if v is None else f"{v:+.1f}"
+    up = lambda x, y: None if x is None or not y else 100.0 * (x - y) / y
+    out = ["", "## BK 포함 vs 본 작업만 (같은 인스턴스, 두 시뮬레이션)", "",
+           "BK = 크레인을 쓸 수 없는 시간 (모형 밖 AH · RH · BTB, 실제 자리 · 실제 처리시간). 본 작업만 = 같은 인스턴스에서 BK 를 뺀 것. "
+           "BK 몫 = (BK 포함 − 본 작업만) / 본 작업만. 무지원 대비 = 같은 모드의 롤링 · 고정 순서 · 협업 없음 대비 감소율 (+ 면 좋아짐)", "",
+           "| 조건 | H(분) | 투입 | 방법 | 트럭 대기 BK 포함 | 본 작업만 | BK 몫 % | 실제 대비 % BK 포함 | 본 작업만 | 무지원 대비 % BK 포함 | 본 작업만 | 비교군 대비 % BK 포함 | 본 작업만 |",
+           "|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for c, H, rp, m in keys:
+        b, n = by[(c, H, rp, m, "BK 포함")], by[(c, H, rp, m, "본 작업만")]
+        out.append(f"| {c} | {H:g} | {rp if m.startswith('roll') else '–'} | {m} | {f(b.get('wait_sum'))} | {f(n.get('wait_sum'))} | "
+                   f"{g(up(b.get('wait_sum'), n.get('wait_sum')))} | {g(b.get('vs_actual_pct'))} | {g(n.get('vs_actual_pct'))} | "
+                   f"{g(b.get('gain_vs_nohelp_pct'))} | {g(n.get('gain_vs_nohelp_pct'))} | "
+                   f"{g(b.get('gain_vs_rollbase_pct'))} | {g(n.get('gain_vs_rollbase_pct'))} |")
+    out += ["", "- 실제 대비는 BK 포함 쪽이 0 에 가까워야 현재 운영을 재현 (본 작업만은 크레인 여유가 실제보다 커서 대기가 작게 나옴)",
+            "- 인스턴스별 값은 results.csv 의 bk 열로 나눠 볼 것"]
+    return out
 
 
 def swap_fixed_text(a):

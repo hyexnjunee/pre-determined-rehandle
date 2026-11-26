@@ -23,6 +23,9 @@ MIP 크기 · 계산 시간 측정 (실험할 MIP 4종 A~D)
   python experiments/bench_mip.py time --sets real2026_3h --k all --models A0,A,B,C,D --time-limit 900 --threads 16
 
 --solver highs 이면 Gurobi 로 만든 같은 모형을 MPS 로 내보내 HiGHS 로 푼다 (Gurobi 라이선스가 없거나 크기 제한일 때 경향 확인용).
+
+크레인을 쓸 수 없는 시간 BK (2026-11-26): exp2026 은 BK 를 넣은 한 벌. --bk both(기본)면 인스턴스마다 BK 포함 · 본 작업만
+두 모형을 같이 만들어 행에 bk 열을 남긴다 (--bk bk | main 으로 하나만). --k 는 본 작업 수 (사이의 BK 는 함께 들어감).
 """
 
 from __future__ import annotations
@@ -41,7 +44,7 @@ WEB = os.path.dirname(HERE)
 sys.path.insert(0, WEB)
 
 from app import nbrunner as nb                      # noqa: E402
-from app.schema import Instance                     # noqa: E402
+from app.schema import BK_MODES, Instance           # noqa: E402
 from app.methods.baseline import BaselineRehandle   # noqa: E402
 from app.methods.coop_swap import CoopSwap          # noqa: E402
 
@@ -71,12 +74,24 @@ def load_set(name: str) -> list[Instance]:
     return out
 
 
+def _main_slice(seq, start: int, k: int):
+    """start 번째부터 k 개 본 작업 (그 사이의 BK = 크레인을 쓸 수 없는 시간 도 함께)."""
+    idx = [i for i, j in enumerate(seq) if j.type != "BK"]
+    if start >= len(idx):
+        return []
+    return seq[idx[start]:idx[min(len(idx), start + k) - 1] + 1]
+
+
+def n_main(seq) -> int:
+    return sum(1 for j in seq if j.type != "BK")
+
+
 def truncate(inst: Instance, k: int, start: int = 0) -> Instance:
     """크레인별로 start 번째부터 k 개 본 작업만 (롤링 재계획 1회의 부분 문제와 같은 꼴).
     도착 시각은 잘라낸 첫 작업 기준으로 옮긴다 (음수는 0)."""
     sub = copy.deepcopy(inst)
-    sub.seq_sc = sub.seq_sc[start:start + k]
-    sub.seq_lc = sub.seq_lc[start:start + k]
+    sub.seq_sc = _main_slice(sub.seq_sc, start, k)
+    sub.seq_lc = _main_slice(sub.seq_lc, start, k)
     ready = [sub.ready(j) for j in sub.seq_sc + sub.seq_lc]
     t0 = min(ready) if ready else 0.0
     for j in sub.seq_sc + sub.seq_lc:
@@ -212,7 +227,8 @@ def solve_highs(ns, time_limit: float, threads: int) -> dict:
     return out
 
 
-def instances_for(args) -> list[tuple[str, Instance]]:
+def instances_for(args) -> list[tuple[str, str, Instance]]:
+    """(이름, BK 모드, 인스턴스). BK 가 있는 인스턴스는 --bk 에 따라 BK 포함 · 본 작업만 으로 나눈다."""
     out = []
     for s in args.sets.split(","):
         for inst in load_set(s.strip()):
@@ -222,7 +238,15 @@ def instances_for(args) -> list[tuple[str, Instance]]:
         out = [(n, i) for n, i in out if n.split("/")[-1] in keep]
     if args.limit:
         out = out[:args.limit]
-    return out
+    mode = getattr(args, "bk", "both")
+    res = []
+    for n, inst in out:
+        if not inst.num_blocked():
+            res.append((n, "", inst))
+            continue
+        for v in (["bk", "main"] if mode == "both" else [mode]):
+            res.append((n, BK_MODES[v], inst if v == "bk" else inst.without_bk()))
+    return res
 
 
 def write_rows(path: str, rows: list[dict]) -> None:
@@ -241,17 +265,17 @@ def write_rows(path: str, rows: list[dict]) -> None:
 def cmd_size(args) -> None:
     rows = []
     insts = instances_for(args)
-    for n, (name, inst) in enumerate(insts):
+    for n, (name, bk, inst) in enumerate(insts):
         for mk in args.models.split(","):
             try:
                 ns = build(mk, inst, args.K, args.threads, 10)
-                r = {"instance": name, "model": mk, "K": args.K if mk in ("C", "D") else 0}
+                r = {"instance": name, "bk": bk, "n_bk": inst.num_blocked(), "model": mk, "K": args.K if mk in ("C", "D") else 0}
                 r.update(size_row(ns))
                 rows.append(r)
                 ns["model"].dispose()
             except Exception as exc:  # noqa: BLE001
-                rows.append({"instance": name, "model": mk, "error": str(exc)[:200]})
-        print(f"[{n + 1}/{len(insts)}] {name}", flush=True)
+                rows.append({"instance": name, "bk": bk, "model": mk, "error": str(exc)[:200]})
+        print(f"[{n + 1}/{len(insts)}] {name}{' [' + bk + ']' if bk else ''}", flush=True)
         if (n + 1) % 10 == 0:
             write_rows(args.out, rows)
     write_rows(args.out, rows)
@@ -262,8 +286,8 @@ def cmd_time(args) -> None:
     insts = instances_for(args)
     ks = [None] if args.k == "all" else [int(v) for v in args.k.split(",")]
     hit_limit: set = set()
-    for n, (name, inst) in enumerate(insts):
-        nmax = max(len(inst.seq_sc), len(inst.seq_lc))
+    for n, (name, bk, inst) in enumerate(insts):
+        nmax = max(n_main(inst.seq_sc), n_main(inst.seq_lc))
         for k in ks:
             if k is None:
                 subs = [(0, inst)]
@@ -276,9 +300,9 @@ def cmd_time(args) -> None:
                 subs = [(st, truncate(inst, k, st)) for st in starts]
             for st, sub in subs:
                 for mk in args.models.split(","):
-                    r = {"instance": name, "k": "all" if k is None else k, "start": st, "model": mk,
+                    r = {"instance": name, "bk": bk, "n_bk": sub.num_blocked(), "k": "all" if k is None else k, "start": st, "model": mk,
                          "K": args.K if mk in ("C", "D") else 0}
-                    if args.stop_after_limit and (name, st, mk) in hit_limit:
+                    if args.stop_after_limit and (name, bk, st, mk) in hit_limit:
                         r["status"] = "SKIPPED_AFTER_LIMIT"   # 더 작은 k 에서 이미 시간 제한 → 더 큰 k 는 생략
                         rows.append(r)
                         continue
@@ -295,9 +319,9 @@ def cmd_time(args) -> None:
                     except Exception as exc:  # noqa: BLE001
                         r["error"] = str(exc)[:200]
                     if r.get("status") == "TIME_LIMIT":
-                        hit_limit.add((name, st, mk))
+                        hit_limit.add((name, bk, st, mk))
                     rows.append(r)
-                    print(json.dumps({k2: r.get(k2) for k2 in ("instance", "k", "start", "model", "n_tasks", "vars", "status", "time_s", "gap", "error")},
+                    print(json.dumps({k2: r.get(k2) for k2 in ("instance", "bk", "k", "start", "model", "n_tasks", "vars", "status", "time_s", "gap", "error")},
                                      ensure_ascii=False), flush=True)
                 write_rows(args.out, rows)
     write_rows(args.out, rows)
@@ -307,6 +331,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["size", "time"])
     ap.add_argument("--sets", default="real2026_3h")
+    ap.add_argument("--bk", default="both", choices=["both", "bk", "main"],
+                    help="크레인을 쓸 수 없는 시간 BK: both = BK 포함 · 본 작업만 둘 다 (기본), bk | main = 하나만. BK 가 없는 세트는 무시")
     ap.add_argument("--models", default="A0,A,B,C,D")
     ap.add_argument("--K", type=int, default=2, help="교환 범위 (C, D)")
     ap.add_argument("--k", default="4,8,12", help="크레인별 본 작업 수 (time). all = 자르지 않음")

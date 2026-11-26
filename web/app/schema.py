@@ -31,6 +31,7 @@ JSON 예시
 - a     : 작업 가능 시각 (GO 는 트럭 도착 시각). 비우면 params.default_ready
 - type "BK" (2026-11-26): 모형 밖 크레인 이동 = 크레인을 쓸 수 없는 시간. 본 작업에 안 붙은 AH · RH, BTB(MO · MI) 를
   실제 기록대로 bay → to 로 옮기고 처리시간 p. 정해진 순서의 실제 자리에 두고 a(실제 시작) 이후, 트럭 대기 없음. 두 크레인 어디에나.
+  데이터는 BK 를 넣은 한 벌만 두고, '본 작업만' 시뮬레이션은 Instance.without_bk() 로 뺀다 (BK_MODES).
 """
 
 from __future__ import annotations
@@ -47,6 +48,8 @@ LC_TYPES = ("GI", "GO")
 RH_TYPES = ("LD", "GO")          # rehandle 이 붙을 수 있는 작업
 BK_TYPE = "BK"                   # 크레인을 쓸 수 없는 시간 (모형 밖 크레인 이동, 트럭 대기 없음)
 CRANES = ("SC", "LC")
+#: 실행 모드 (2026-11-26): 같은 인스턴스를 BK 포함 / 본 작업만 으로. 'both' 는 둘 다 돌려 나란히 본다.
+BK_MODES = {"bk": "BK 포함", "main": "본 작업만"}
 
 _ID_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -162,6 +165,18 @@ class Instance:
 
     def num_blocked(self) -> int:
         return sum(1 for j in self.jobs() if j.type == BK_TYPE)
+
+    def without_bk(self) -> "Instance":
+        """'본 작업만' 시뮬레이션: 크레인을 쓸 수 없는 시간 BK 를 뺀 같은 인스턴스 (2026-11-26).
+        데이터는 한 벌(BK 포함)만 두고, 실행할 때 이걸로 두 시뮬레이션을 나란히 본다. 크레인 시작 위치 · 준비 시각은 그대로."""
+        import copy
+        d = copy.deepcopy(self)
+        n = d.num_blocked()
+        d.seq_sc = [j for j in d.seq_sc if j.type != BK_TYPE]
+        d.seq_lc = [j for j in d.seq_lc if j.type != BK_TYPE]
+        if n:
+            d.meta = dict(d.meta or {}, bk_removed=n)
+        return d
 
     def counts(self) -> dict[str, int]:
         c = {t: 0 for t in SC_TYPES + LC_TYPES}

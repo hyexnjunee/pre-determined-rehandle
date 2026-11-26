@@ -5,7 +5,7 @@
 data/
   instances/<instance_id>.json      저장한 인스턴스
   runs/<run_id>/run.json            실행 요약 + 모든 방법론 결과 (로그 제외)
-  runs/<run_id>/log_<method>.txt    방법론별 솔버 로그
+  runs/<run_id>/log_<method>.txt    방법론별 솔버 로그 (BK 포함 / 본 작업만 을 둘 다 돌리면 method = coop@bk · coop@main → log_coop_bk.txt)
   runs/<run_id>/instance.json       그 실행에 쓰인 인스턴스 스냅샷
 
 인스턴스 저장 / 결과 저장은 각각 켜고 끌 수 있다 (실행 요청의 save_instance,
@@ -294,9 +294,12 @@ class Storage:
                 "num_rehandles": rec.get("num_rehandles", 0),
                 "objective": rec.get("objective", ""),
                 "methods": [r.get("method") for r in rec.get("results", [])],
+                "bk_mode": rec.get("bk_mode", ""),
                 "summary": [
                     {
                         "method": r.get("method"),
+                        "base_method": r.get("base_method") or r.get("method"),
+                        "variant": r.get("variant", ""),
                         "label": r.get("label"),
                         "status": r.get("status"),
                         "makespan": r.get("makespan"),
@@ -446,7 +449,7 @@ class Storage:
         w = csv.writer(buf)
         w.writerow(["run_id", "created_at", "owner", "label", "instance_id",
                     "instance_name",
-                    "num_jobs", "num_rehandles", "objective_name", "method", "status",
+                    "num_jobs", "num_rehandles", "objective_name", "method", "base_method", "bk_mode", "status",
                     "makespan", "truck_wait_sum", "truck_wait_internal",
                     "truck_wait_external", "go_wait_sum", "n_assisted", "objective",
                     "best_bound", "mip_gap", "solve_time", "wall_time", "num_vars",
@@ -461,7 +464,8 @@ class Storage:
                     rec.get("run_id"), stamp, rec.get("owner", ""), rec.get("label", ""),
                     rec.get("instance_id", ""), rec.get("instance_name", ""),
                     rec.get("num_jobs", ""), rec.get("num_rehandles", ""),
-                    r.get("objective_name"), r.get("method"), r.get("status"),
+                    r.get("objective_name"), r.get("method"), r.get("base_method") or r.get("method"),
+                    r.get("variant", ""), r.get("status"),
                     r.get("makespan"), (r.get("metrics") or {}).get("truck_wait_sum"),
                     (r.get("metrics") or {}).get("truck_wait_internal"),
                     (r.get("metrics") or {}).get("truck_wait_external"),
