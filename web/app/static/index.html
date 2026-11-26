@@ -3,295 +3,389 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rehandle 협업 스케줄링 Web</title>
+<title>Rehandle 협업 스케줄링</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* =========================================================================
+     야드 도면 (2026-11-26 UI 정리)
+     남색 잉크 + 크레인 노랑(실행 · 현재 위치) + 차분한 회색 바탕. 파랑 · 빨강 · 보라 · 회색은 데이터 색(SC · LC · 지원 · BK) 전용.
+     ========================================================================= */
   :root{
-    --bg:#f6f7f9; --panel:#fff; --line:#e3e6ea; --text:#1c2126; --muted:#6b7683;
-    --accent:#2f6df6; --accent-soft:#e8f0ff; --ok:#17914f; --warn:#b7791f; --err:#c0392b;
+    --ink:#14273d; --ink-2:#203856; --ink-3:#3b5679;
+    --bg:#edf0f3; --panel:#fff; --panel-2:#f6f8fa; --line:#d6dce3; --line-2:#e7ebef;
+    --text:#18232f; --muted:#5a6777; --faint:#8995a2;
+    --yellow:#f5b800; --yellow-2:#e3a900; --yellow-soft:#fff4cc;
+    --accent:var(--ink); --accent-soft:#e9eff6;
+    --ok:#12804a; --ok-soft:#e2f3e9; --warn:#965a00; --warn-soft:#fcf0da; --err:#bf3a2c; --err-soft:#fbe7e4;
     --c1:#2f6df6; --c2:#e2574c; --c3:#17914f; --c4:#8a5cf6;
     --sc:#2f6df6; --lc:#e2574c;
     --t-ds:#5b8def; --t-ld:#1f4fb8; --t-gi:#f08a7e; --t-go:#c43c30; --t-rh:#8a94a3; --t-assist:#8a5cf6; --t-bk:#cfd4dc;
-    --ink:#10233a;
+    --font:"IBM Plex Sans KR","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --hdr:56px;
   }
-  .chiprow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-  /* --- 실험 고르기 패널 --- */
-  .picker{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
-  .picker-head{display:flex;align-items:center;gap:10px;padding:9px 12px;
-               background:#fafbfc;border-bottom:1px solid var(--line);font-size:13px}
-  .picker-head .right{margin-left:auto;display:flex;gap:6px;align-items:center}
-  .picker-body{max-height:290px;overflow-y:auto}
-  button.small-btn{padding:4px 9px;font-size:11.5px}
-  .pickrow{display:grid;grid-template-columns:20px minmax(120px,1.4fr) minmax(100px,1.2fr)
-           110px minmax(140px,1.6fr) 130px;
-           gap:10px;align-items:center;padding:7px 12px;font-size:12.5px;
-           border-bottom:1px solid #f2f4f6;cursor:pointer}
-  .pickrow:last-child{border-bottom:none}
-  .pickrow:hover{background:#f7f9fb}
-  .pickrow.on{background:var(--accent-soft)}
-  .pickrow input{width:auto;margin:0}
-  .pickrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pk-name{font-weight:600}
-  .pk-when{text-align:right;font-size:11px}
-  .pk-n{font-variant-numeric:tabular-nums;font-size:11.5px}
-  .mchip{display:inline-block;padding:1px 6px;margin-right:4px;border-radius:4px;
-         background:#eef1f5;color:var(--muted);font-size:10.5px;font-weight:600}
-  .mchip.opt{background:#e4f6ec;color:var(--ok)}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);
-       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif}
-  header{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 20px;
-         display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:20}
-  header .sub{color:var(--muted);font-size:12px}
-  .brand{display:flex;align-items:center;gap:10px;cursor:pointer;text-decoration:none;
-         color:inherit;padding:2px 4px;border-radius:8px}
-  .brand:hover{background:#f1f4f8}
-  .brand-mark{background:var(--accent);color:#fff;font-weight:800;font-size:13px;
-              letter-spacing:.06em;padding:5px 9px;border-radius:7px}
-  .brand-title{font-size:19px;font-weight:700;letter-spacing:-.01em}
-  .brand-title b{color:var(--accent);font-weight:800}
-  @media (max-width:760px){ header .sub{display:none} .brand-title{font-size:16px} }
-  nav{margin-left:auto;display:flex;gap:6px}
-  nav button{background:none;border:1px solid transparent;padding:6px 14px;border-radius:7px;
-             cursor:pointer;font-size:13px;color:var(--muted)}
-  nav button.active{background:var(--accent-soft);color:var(--accent);border-color:#cfe0ff;font-weight:600}
-  main{padding:18px 28px 60px;max-width:2400px;margin:0 auto}
-  .layout{display:grid;grid-template-columns:minmax(520px,42%) minmax(0,1fr);gap:18px;align-items:start}
-  @media (max-width:1200px){.layout{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
-  .card > h2{font-size:13px;margin:0;padding:11px 14px;border-bottom:1px solid var(--line);
-             font-weight:650;display:flex;align-items:center;gap:8px}
-  .card > h2 .right{margin-left:auto;display:flex;gap:6px}
-  .card .body{padding:12px 14px}
-  label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;font-weight:600;
-        letter-spacing:.02em;text-transform:uppercase}
-  input,select,textarea{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;
-        font:13px inherit;background:#fff;color:var(--text)}
-  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  button.btn{background:var(--accent);color:#fff;border:none;padding:7px 14px;border-radius:7px;
-             cursor:pointer;font-size:13px;font-weight:600}
-  button.btn:hover{filter:brightness(1.06)}
-  button.btn[disabled]{opacity:.5;cursor:not-allowed}
-  button.ghost{background:#fff;color:var(--text);border:1px solid var(--line);padding:5px 10px;
-               border-radius:6px;cursor:pointer;font-size:12px}
-  button.ghost:hover{background:#f2f4f7}
-  button.danger{color:var(--err);border-color:#f2c9c4}
-  button.danger-btn{background:var(--err)}
-  button.danger-btn:hover{filter:brightness(1.06)}
-  table{width:100%;border-collapse:collapse;font-size:12.5px}
-  th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;
-     letter-spacing:.03em;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600}
-  td{padding:5px 8px;border-bottom:1px solid #f0f2f4;vertical-align:middle}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--font);
+       font-feature-settings:"tnum" 0}
+  b,strong{font-weight:650}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* ---- 머리줄: 남색 + bay 눈금 (해측 SC ← → 육측 LC) ---- */
+  header{background:var(--ink);color:#fff;height:var(--hdr);padding:0 24px;display:flex;align-items:center;gap:18px;
+         position:sticky;top:0;z-index:20}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:9px;pointer-events:none;
+    background:
+      linear-gradient(var(--sc),var(--sc)) left 0 bottom 0/26px 4px no-repeat,
+      linear-gradient(var(--lc),var(--lc)) right 0 bottom 0/26px 4px no-repeat,
+      repeating-linear-gradient(90deg,rgba(255,255,255,.75) 0 1px,transparent 1px 60px) 26px 0/calc(100% - 52px) 9px no-repeat,
+      repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 1px,transparent 1px 12px) 26px 0/calc(100% - 52px) 5px no-repeat,
+      var(--ink-2)}
+  header .sub{display:none}
+  .brand{display:flex;align-items:center;gap:12px;cursor:pointer;text-decoration:none;color:inherit;padding:4px 6px 4px 0;border-radius:6px}
+  .brand-mark{background:var(--yellow);color:var(--ink);font-weight:700;font-size:12px;letter-spacing:.04em;padding:4px 8px;border-radius:3px}
+  .brand-title{font-size:16.5px;font-weight:600;letter-spacing:-.01em;color:#fff}
+  .brand-title b{color:#fff;font-weight:600;opacity:.6}
+  nav{margin-left:auto;display:flex;gap:2px;height:100%;overflow-x:auto;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{background:none;border:none;border-bottom:3px solid transparent;border-top:3px solid transparent;padding:0 14px;height:100%;
+             cursor:pointer;font:500 14px var(--font);color:rgba(255,255,255,.68);white-space:nowrap}
+  nav button:hover{color:#fff}
+  nav button.active{color:#fff;border-bottom-color:var(--yellow);font-weight:600}
+  nav button:focus-visible{outline:2px solid var(--yellow);outline-offset:-4px}
+  @media (max-width:760px){ header{padding:0 12px;gap:8px} .brand-title{display:none} nav button{padding:0 10px;font-size:13.5px} }
+
+  main{padding:28px 28px 64px;max-width:2200px;margin:0 auto}
+  @media (max-width:760px){ main{padding:22px 12px 48px} }
+  .layout{display:grid;grid-template-columns:minmax(520px,42%) minmax(0,1fr);gap:20px;align-items:start}
+  @media (max-width:1200px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+  /* ---- 판(card) ---- */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:16px;min-width:0}
+  .card > h2{font-size:15px;margin:0;padding:12px 16px;border-bottom:1px solid var(--line-2);color:var(--ink);
+             font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap;letter-spacing:-.005em}
+  .card > h2 .right{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .card > h2 .muted{font-weight:500}
+  .card .body{padding:14px 16px}
+
+  /* ---- 입력 ---- */
+  label{display:block;font-size:12.5px;color:#3d4a59;margin-bottom:4px;font-weight:500}
+  label.lbl{font-size:12.5px;color:#3d4a59;font-weight:500;margin-bottom:4px}
+  input,select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:5px;
+        font:13.5px var(--font);background:#fff;color:var(--text);font-variant-numeric:tabular-nums}
+  input[type=checkbox],input[type=radio]{accent-color:var(--ink);width:15px;height:15px}
+  input:focus,select:focus,textarea:focus{border-color:var(--ink-3);box-shadow:0 0 0 3px #d6e1ee}
+  textarea{font-family:var(--mono);font-size:12.5px}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+  .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}
+  @media (max-width:640px){.grid2,.grid3,.grid4{grid-template-columns:minmax(0,1fr)}}
+  .row{display:flex;align-items:center;gap:8px}
+  .chk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text);font-weight:400;margin:0;cursor:pointer}
+  .chk input{width:15px;flex:none}
+  .chiprow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+
+  /* ---- 버튼: 노랑 = 실행 · 만들기, 흰 = 보조 ---- */
+  button{font-family:var(--font)}
+  button.btn{background:var(--yellow);color:var(--ink);border:1px solid var(--yellow-2);padding:8px 16px;border-radius:5px;
+             cursor:pointer;font-size:14px;font-weight:650}
+  button.btn:hover{background:var(--yellow-2)}
+  button.btn[disabled]{background:#e9e3cf;border-color:#e0d8bd;color:#8a8470;cursor:not-allowed}
+  button.ghost{background:#fff;color:var(--text);border:1px solid var(--line);padding:6px 11px;border-radius:5px;cursor:pointer;font-size:13px}
+  button.ghost:hover{background:var(--panel-2);border-color:#c4ccd6}
+  button.ghost[disabled]{opacity:.55;cursor:not-allowed}
+  button.small-btn{padding:4px 9px;font-size:12px}
+  button.danger{color:var(--err);border-color:#efc6c0}
+  button.danger-btn{background:var(--err);border-color:var(--err);color:#fff}
+  button.danger-btn:hover{background:#a83226}
+  button.linkish{background:none;border:none;padding:2px 0;color:var(--ink-3);font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+  /* ---- 표 ---- */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:12px;color:var(--muted);padding:7px 9px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+  td{padding:7px 9px;border-bottom:1px solid var(--line-2);vertical-align:middle}
   tr:last-child td{border-bottom:none}
-  td input,td select{padding:4px 6px;font-size:12.5px}
+  td input,td select{padding:4px 6px;font-size:13px}
   .num{font-variant-numeric:tabular-nums;text-align:right}
-  /* --- 논문(booktabs) 스타일 표: 세로선 없음, 가로 rule 3종 --- */
-  table.paper{font-size:12.5px;min-width:100%;width:auto;
-              font-variant-numeric:tabular-nums;background:#fff}
-  table.paper th, table.paper td{border-bottom:none;padding:5px 12px;white-space:nowrap}
-  table.paper thead tr:first-child th{border-top:1.6px solid var(--ink,#10233a);
-              text-transform:none;font-size:12px;color:var(--ink,#10233a);
-              text-align:center;padding-top:8px}
-  table.paper thead tr:first-child th.lead{border-top:1.6px solid var(--ink,#10233a)}
+  th.num{text-align:right}
+  #compare-table td,#compare-table-saved td{white-space:nowrap}
+  #compare-table td:first-child,#compare-table-saved td:first-child{white-space:normal;min-width:170px}
+  #compare-table td[colspan],#compare-table-saved td[colspan]{white-space:normal;min-width:260px}
+  #compare-table tbody tr:hover td,#compare-table-saved tbody tr:hover td{background:#f8fafc}
+
+  /* 논문(booktabs) 스타일 표 */
+  table.paper{font-size:13px;min-width:100%;width:auto;font-variant-numeric:tabular-nums;background:#fff}
+  table.paper th, table.paper td{border-bottom:none;padding:6px 12px;white-space:nowrap}
+  table.paper thead tr:first-child th{border-top:1.6px solid var(--ink);font-size:12.5px;color:var(--ink);text-align:center;padding-top:8px}
+  table.paper thead tr:first-child th.lead{border-top:1.6px solid var(--ink)}
   table.paper th.grp{border-bottom:.8px solid var(--line)}
-  table.paper thead tr:last-child th{border-bottom:.8px solid var(--ink,#10233a);
-              text-transform:none;font-size:11.5px;color:var(--muted);padding-bottom:6px}
+  table.paper thead tr:last-child th{border-bottom:.8px solid var(--ink);font-size:12px;color:var(--muted);padding-bottom:6px}
   table.paper tbody tr:hover{background:#f7f9fb}
-  table.paper tbody tr:last-child td{border-bottom:none}
-  table.paper td.lead{text-align:left;max-width:230px;overflow:hidden;
-              text-overflow:ellipsis;font-weight:500}
+  table.paper td.lead{text-align:left;max-width:240px;overflow:hidden;text-overflow:ellipsis;font-weight:500}
   table.paper tfoot td{border-top:.8px solid var(--line);color:var(--muted)}
-  /* 마지막 줄(bottomrule): tfoot 이 있으면 tfoot 에, 없으면 tbody 마지막 행에 */
   table.paper tbody tr:last-child td{border-bottom:1.6px solid var(--ink)}
   table.paper tfoot tr:last-child td{border-bottom:1.6px solid var(--ink)}
   table.paper:has(tfoot tr) tbody tr:last-child td{border-bottom:none}
   table.paper b{color:var(--ink)}
-  .pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:600}
-  .pill.ok{background:#e4f6ec;color:var(--ok)}
-  .pill.warn{background:#fdf3e0;color:var(--warn)}
+
+  /* ---- 상태 표시 ---- */
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)}
+  .pill.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill.err{background:var(--err-soft);color:var(--err)}
+  .pill.mute{background:#eceff2;color:var(--muted)}
+  .tag{background:#eef1f4;color:#4a5767;border-radius:4px;padding:1px 7px;font-size:11.5px;white-space:nowrap}
+  .msg{padding:9px 12px;border-radius:6px;font-size:13px;margin-bottom:8px;line-height:1.55}
+  .msg.err{background:var(--err-soft);color:#8e2a1e;border:1px solid #f0c8c2}
+  .msg.warn{background:var(--warn-soft);color:#6e4700;border:1px solid #efdcb5}
+  .msg.info{background:var(--accent-soft);color:var(--ink-2);border:1px solid #d3deeb}
+  .muted{color:var(--muted)}
+  .small{font-size:12.5px}
+  .best{color:var(--ok);font-weight:700}
+  .empty{padding:36px 14px;text-align:center;color:var(--muted);font-size:13.5px}
+  .spinner{width:13px;height:13px;border:2px solid #d4dde8;border-top-color:var(--ink);border-radius:50%;display:inline-block;
+           animation:spin .8s linear infinite;vertical-align:-2px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  code{font-family:var(--mono);font-size:12px;background:#eef1f4;padding:1px 5px;border-radius:3px}
+  .nbpath{font-family:var(--mono);font-size:12px;background:#eef1f4;padding:2px 6px;border-radius:3px;word-break:break-all}
+  pre.log{background:#101c2b;color:#d3dce6;padding:12px 14px;border-radius:6px;font:12px/1.55 var(--mono);
+          max-height:340px;overflow:auto;margin:0;white-space:pre-wrap;word-break:break-all}
+  details > summary{cursor:pointer}
+  #ver-banner{display:none;position:sticky;top:var(--hdr);z-index:19;padding:9px 16px;font-size:13px;
+              background:var(--yellow-soft);border-bottom:1px solid #ecd27a;color:#5c4400;align-items:center;gap:10px}
+  #ver-banner.show{display:flex}
+  #validation:empty{display:none}
+  #ver-banner button{margin-left:auto}
+
+  /* ---- 탭 (카드 안) ---- */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line-2);padding:0 12px;overflow-x:auto;flex-wrap:wrap}
+  .tabs button{background:none;border:none;border-bottom:2px solid transparent;padding:9px 10px;cursor:pointer;font-size:13px;color:var(--muted)}
+  .tabs button:hover{color:var(--text)}
+  .tabs button.active{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+
+  /* ---- 홈 ---- */
+  .hero{padding:4px 2px 22px;max-width:860px}
+  .hero h2{margin:0 0 8px;font-size:26px;font-weight:650;color:var(--ink);letter-spacing:-.02em;line-height:1.3}
+  .hero p{margin:0;color:#45525f;font-size:14.5px;line-height:1.7;max-width:760px}
+  @media (max-width:640px){.hero h2{font-size:21px}.hero p{font-size:14px}}
+  .solvergroup{margin-bottom:18px}
+  .solvergroup:last-child{margin-bottom:0}
+  .solvergroup h3{font-size:13.5px;margin:0 0 8px;color:var(--ink);font-weight:650;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .solvergroup h3 .muted{font-weight:400;font-size:12.5px}
+  .solvergrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+  .solvercard{border:1px solid var(--line);border-radius:6px;padding:12px 14px;cursor:pointer;background:#fff;position:relative;
+              transition:border-color .12s,background .12s}
+  .solvercard:hover{border-color:#aab6c4}
+  .solvercard.on{border-color:#93a5ba;box-shadow:inset 3px 0 0 var(--yellow)}
+  .solvercard.off{opacity:.6;cursor:not-allowed;background:var(--panel-2)}
+  .solvercard .tick{width:17px;height:17px;border:1.5px solid #b7c1cd;border-radius:3px;display:inline-flex;align-items:center;
+                    justify-content:center;font-size:12px;color:#fff;flex:none;margin-top:2px}
+  .solvercard.on .tick{background:var(--ink);border-color:var(--ink)}
+  .solvercard h3{margin:0;font-size:14.5px;font-weight:600;line-height:1.4}
+  .solvercard .paper{color:var(--faint);font-size:12px;margin-top:2px}
+  .solvercard .desc{font-size:13px;color:#48545f;margin-top:8px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .solvercard .foot{margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .home-start{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+  @media (max-width:640px){.home-start{grid-template-columns:minmax(0,1fr)}}
+  .nb-line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px}
+  .nb-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px}
+  .nb-dot.off{background:var(--err)}
+
+  /* ---- 실행 판: 실행 줄 (위에 고정) + 모델 묶음 ---- */
+  .runbar{position:sticky;top:calc(var(--hdr) + 9px);z-index:5;background:#fff;border-bottom:1px solid var(--line-2);
+          padding:14px 16px 12px;border-radius:8px 8px 0 0}
+  .runbar .go{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+  .runbar .go .btn{height:36px;min-width:96px}
+  .runbar .cfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px;margin-top:10px}
+  .runbar .status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;min-height:20px;font-size:13px}
+  @media (max-width:640px){.runbar{position:static}.runbar .go,.runbar .cfg{grid-template-columns:minmax(0,1fr)}}
+  .mgroup{padding:6px 16px 4px}
+  .mgroup + .mgroup{border-top:1px solid var(--line-2)}
+  .mgroup-h{display:flex;align-items:baseline;gap:10px;padding:10px 0 8px;flex-wrap:wrap}
+  .mgroup-h b{font-size:14px;color:var(--ink)}
+  .mgroup-h .muted{font-size:12.5px}
+  .mgroup-h .right{margin-left:auto;display:flex;gap:6px}
+  .method{border:1px solid var(--line-2);border-radius:6px;padding:9px 12px;margin-bottom:6px;background:#fff}
+  .method.on{border-color:#9fb0c4;box-shadow:inset 3px 0 0 var(--yellow)}
+  .method .head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .method .head input{width:15px;flex:none}
+  .method .name{font-weight:600;font-size:14px;cursor:pointer}
+  .method .desc{font-size:12.5px;color:var(--muted);margin:3px 0 0 24px;line-height:1.5}
+  .method .optbtn{margin-left:auto;background:none;border:1px solid transparent;border-radius:4px;padding:2px 7px;
+                  font-size:12.5px;color:var(--ink-3);cursor:pointer;white-space:nowrap}
+  .method .optbtn:hover{background:var(--panel-2);border-color:var(--line-2)}
+  .method .optbtn .chg{display:inline-block;background:var(--yellow-soft);color:#6b4c00;border-radius:999px;padding:0 7px;margin-right:5px;font-size:11.5px;font-weight:600}
+  .method .opts{margin:10px 0 2px 24px;display:none;padding-top:10px;border-top:1px dashed var(--line)}
+  .method.open .opts{display:block}
+  .optgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;align-items:start}
+  .optchecks{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px}
+  .optfield.changed input,.optfield.changed select{border-color:var(--yellow-2);background:#fffcf0}
+  .optchecks .chk.changed{background:#fffcf0;border-radius:4px;box-shadow:0 0 0 3px #fffcf0}
+  .optfield label{line-height:1.4}
+
+  /* ---- 생성기 · 세트 · 실데이터 패널 ---- */
+  .gensec{margin-bottom:14px}
+  .gentitle{font-size:13.5px;font-weight:650;color:var(--ink);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--line-2)}
+  .gengrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 12px;align-items:end}
+  .gengrid input{min-width:0}
+  .derived{margin-top:14px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:6px;padding:10px 12px;font-size:12.5px;line-height:1.8;color:#3a4654}
+  .derived b{color:var(--text)}
+  .derived .k{display:inline-block;min-width:96px;color:var(--muted)}
+  .preview{border:1px solid var(--line-2);border-radius:6px;background:#fff;overflow-x:auto}
+
+  .set-tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center}
+  .set-tabs .lab{font-size:12.5px;font-weight:600;color:var(--muted);margin-right:4px;min-width:52px}
+  .set-tabs button.cur{border-color:#b9c4d1}
+  .set-tabs button.on,.set-tabs button.cur.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+  .exp-box{border:1px solid #ead38a;background:var(--yellow-soft);border-radius:6px;padding:10px 12px;margin:4px 0 12px;font-size:13px;line-height:1.6}
+  .exp-box b{color:var(--ink)}
+  button.small-btn.prebtn-on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+  .set-plot{display:block;width:100%;max-width:420px;height:auto}
+  .set-plot circle{cursor:pointer}
+  .set-plot circle.on{stroke:#111;stroke-width:2}
+  .cand-wrap{max-height:320px;overflow:auto;border:1px solid var(--line-2);border-radius:6px;background:#fff}
+  .cand-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .cand-table th{position:sticky;top:0;background:var(--panel-2);text-align:left;font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .cand-table td{padding:6px 8px;border-bottom:1px solid var(--line-2);white-space:nowrap}
+  .cand-table td.num,.cand-table th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .cand-table tbody tr{cursor:pointer}
+  .cand-table tbody tr:hover{background:#f4f7fa}
+  .cand-table tbody tr.on{background:var(--yellow-soft)}
+  .ctag{display:inline-block;min-width:24px;text-align:center;padding:0 6px;border-radius:10px;font-size:11.5px;font-weight:700}
+  .ctag.bal{background:#e8f0ff;color:#1d4ed8} .ctag.ext{background:#fff1e6;color:#c2410c}
+  .ctag.big{background:#f3e8ff;color:#7e22ce} .ctag.peak{background:#e7f6ef;color:#0b7a55}
+  .ctag.ldshare{background:#e0f2fe;color:#0369a1} .ctag.ldrh{background:#fef3c7;color:#a16207} .ctag.vessel{background:#fce7f3;color:#be185d}
+  .ctag.gL1{background:#fdecec;color:#b42318} .ctag.gL2{background:#fff1e6;color:#c2410c}
+  .ctag.gL3{background:#eef1f5;color:#4a5565} .ctag.gL4{background:#e8f0ff;color:#1d4ed8}
+  .ctag.gR{background:#f3e8ff;color:#7e22ce} .ctag.gQ{background:#e7f6ef;color:#0b7a55}
+  .ctag.A1,.ctag.A2{background:var(--ok-soft);color:var(--ok)} .ctag.B{background:#fdecec;color:#b42318} .ctag.C{background:#eef1f5;color:#4a5565}
+  .ptag{display:inline-block;padding:0 7px;border-radius:10px;font-size:11.5px;font-weight:600}
+  .ptag.busy{background:#fdecec;color:#b42318} .ptag.quiet{background:#e7f6ef;color:#0b7a55}
+
+  /* ---- 작업 순서 표 ---- */
+  .seqcard > h2 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  table.seq td{padding:4px 5px}
+  table.seq th{padding:7px 5px;position:sticky;top:0;background:#fff;z-index:1}
+  table.seq input, table.seq select{padding:4px 6px;font-size:13px}
+  table.seq td.k{color:var(--faint);font-variant-numeric:tabular-nums;text-align:right;width:24px}
+  table.seq tr.rh td{background:#fafbfd}
+  table.seq .mv{display:flex;gap:2px}
+  table.seq .mv button{padding:2px 5px;font-size:11.5px;line-height:1.3}
+  table.seq td:last-child{width:1%;white-space:nowrap}
+  .typechip{display:inline-block;min-width:28px;text-align:center;border-radius:3px;font-size:11px;font-weight:700;color:#fff;padding:1px 5px}
+  .t-DS{background:var(--t-ds)} .t-LD{background:var(--t-ld)}
+  .t-GI{background:var(--t-gi)} .t-GO{background:var(--t-go)} .t-BK{background:var(--t-bk);color:#3d4652}
+  .t-RH{background:var(--t-rh)} .t-AS{background:var(--t-assist)}
+
+  /* ---- 결과: 요약 표 · 개선 표 · 롤링 자세히 ---- */
+  .sec-h{font-size:14px;font-weight:650;color:var(--ink);padding:16px 16px 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .sec-h .muted{font-weight:400;font-size:12.5px}
+  .gain-wrap{overflow-x:auto;padding:0 6px 6px}
+  table.gain td{vertical-align:top;white-space:nowrap;padding:8px 10px}
+  table.gain td:first-child{white-space:normal;min-width:180px;font-weight:600}
+  table.gain .v{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;display:block;line-height:1.3}
+  table.gain .ft{display:block;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  table.gain .good{color:var(--ok)} table.gain .bad{color:var(--err)}
+  table.gain th{vertical-align:bottom}
+  table.gain tr.grp td{background:var(--panel-2);font-weight:600;color:var(--ink);font-size:12.5px;padding:7px 10px;border-top:1px solid var(--line)}
+  .rolldet{margin:0 16px 10px;border:1px solid var(--line-2);border-radius:6px;background:#fff}
+  .rolldet > summary{padding:9px 12px;font-size:13px;font-weight:600;color:var(--ink);list-style:none;display:flex;gap:8px;align-items:center}
+  .rolldet > summary::-webkit-details-marker{display:none}
+  .rolldet > summary::before{content:"";width:0;height:0;border-left:5px solid var(--ink-3);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .12s}
+  .rolldet[open] > summary::before{transform:rotate(90deg)}
+  .rolldet > summary .muted{font-weight:400}
+  .impr{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:4px 12px 12px}
+  .impr .box{border:1px solid var(--line-2);border-radius:6px;padding:10px 12px;background:var(--panel-2)}
+  .impr-h{font-size:13.5px;font-weight:650;padding:12px 16px 0;display:flex;gap:8px;align-items:center}
+  .impr.roll .box{background:#f8f6fd;border-color:#e6e0f6}
+  .impr.roll .k{color:#5b3fb5}
+  .impr .warn{color:#a35400}
+  .impr .k{font-size:12px;color:var(--muted);font-weight:600}
+  .impr .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px;color:var(--ink)}
+  .impr .sub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.5}
+  .impr .good{color:var(--ok)} .impr .bad{color:var(--err)}
+  .vsact .good{color:var(--ok)} .vsact .warn{color:#a35400}
+  .bk-grp-h{font-size:14px;font-weight:650;padding:16px 16px 4px;margin-top:4px;border-top:1px solid var(--line);color:var(--ink)}
+  .bk-grp-h .muted{font-weight:400;font-size:12.5px}
+  #compare-table tr.bkgrp td,#compare-table-saved tr.bkgrp td{background:var(--panel-2);font-size:12.5px;padding-top:8px;padding-bottom:8px;border-top:1px solid var(--line)}
+  .bkpair{padding:14px 16px 6px}
+  .bkpair h3{font-size:14px;margin:0 0 8px;color:var(--ink);font-weight:650}
+  .bkpair table{width:100%;border-collapse:collapse;font-size:13px}
+  .bkpair th{font-size:12px;color:var(--muted);font-weight:600;text-align:right;padding:5px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .bkpair th:first-child,.bkpair td:first-child{text-align:left}
+  .bkpair th.grp{text-align:center;border-bottom:1px solid var(--line-2);color:var(--ink)}
+  .bkpair td{text-align:right;padding:7px 9px;border-bottom:1px solid var(--line-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bkpair td.sep,.bkpair th.sep{border-left:1px solid var(--line-2)}
+  .bkpair .good{color:var(--ok);font-weight:650} .bkpair .bad{color:var(--err);font-weight:650} .bkpair .warn{color:#a35400;font-weight:650}
+  .bkpair .ref{display:block;font-size:11px;color:var(--muted);font-weight:400}
+  .seqline{font-size:12.5px;line-height:2}
+  .seqline .tk{display:inline-block;border-radius:3px;padding:0 5px;margin:1px 0;background:#eef1f4}
+  .seqline .tk.rh{background:#e9ecf0;color:#56606c}
+  .seqline .tk.as{background:#efe9ff;color:#5b34c9;font-weight:600}
+
+  /* ---- Gantt · 범례 · 노트북 그림 ---- */
+  .legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);padding:2px 0 10px;align-items:center}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  svg text{font-family:var(--font)}
+  .gstack.focus-pre .gbar:not(.pre){opacity:.22}
+  .gstack.focus-pre .gtri:not(.pre){opacity:.2}
+  .gstack.focus-pre .gov:not(.pre){opacity:.12}
+  .gstack .prebtn{margin-left:6px}
+  .gstack.focus-pre .prebtn{background:#e7f6ef;border-color:#0e9f6e;color:#0b7a55}
+  .figwrap{border:1px solid var(--line-2);border-radius:6px;overflow:auto;background:#fff}
+  .figwrap img{display:block;width:100%;height:auto}
   .figcmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
   @media (max-width:1100px){.figcmp{grid-template-columns:minmax(0,1fr)}}
   .figcmp.stack{grid-template-columns:minmax(0,1fr)}
   .figcol{min-width:0;display:flex;flex-direction:column;gap:6px}
   .figcol select{width:100%;font-weight:600}
   .figcol .figwrap img{width:100%;height:auto}
-  .cand-wrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
-  .cand-table{width:100%;border-collapse:collapse;font-size:12.5px}
-  .cand-table th{position:sticky;top:0;background:#f6f8fb;text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-  .cand-table td{padding:5px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap}
-  .cand-table td.num,.cand-table th.num{text-align:right;font-variant-numeric:tabular-nums}
-  .cand-table tbody tr{cursor:pointer}
-  .cand-table tbody tr:hover{background:#f2f7ff}
-  .cand-table tbody tr.on{background:#e6f0ff}
-  .ctag{display:inline-block;min-width:24px;text-align:center;padding:0 6px;border-radius:10px;font-size:11px;font-weight:700}
-  .gstack.focus-pre .gbar:not(.pre){opacity:.22}
-  .gstack.focus-pre .gtri:not(.pre){opacity:.2}
-  .gstack.focus-pre .gov:not(.pre){opacity:.12}
-  .gstack .prebtn{margin-left:6px}
-  .gstack.focus-pre .prebtn{background:#e7f6ef;border-color:#0e9f6e;color:#0b7a55}
-  .ctag.bal{background:#e8f0ff;color:#1d4ed8} .ctag.ext{background:#fff1e6;color:#c2410c}
-  .ctag.big{background:#f3e8ff;color:#7e22ce} .ctag.peak{background:#e7f6ef;color:#0b7a55}
-  .ctag.ldshare{background:#e0f2fe;color:#0369a1} .ctag.ldrh{background:#fef3c7;color:#a16207} .ctag.vessel{background:#fce7f3;color:#be185d}
-  .set-tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center}
-  .set-tabs .lab{font-size:11px;font-weight:700;color:#667;margin-right:2px}
-  .set-tabs button.cur{border-color:#16a34a}
-  .set-tabs button.cur.on{background:#e7f6ef;border-color:#16a34a;color:#0b7a55}
-  .exp-box{border:1px solid #bfe6cf;background:#f3fbf6;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12.5px}
-  .exp-box b{color:#0b7a55}
-  .ctag.gL1{background:#fdecec;color:#b42318} .ctag.gL2{background:#fff1e6;color:#c2410c}
-  .ctag.gL3{background:#eef1f5;color:#4a5565} .ctag.gL4{background:#e8f0ff;color:#1d4ed8}
-  .ctag.gR{background:#f3e8ff;color:#7e22ce} .ctag.gQ{background:#e7f6ef;color:#0b7a55}
-  .ptag{display:inline-block;padding:0 6px;border-radius:10px;font-size:11px;font-weight:600}
-  .ptag.busy{background:#fdecec;color:#b42318} .ptag.quiet{background:#e7f6ef;color:#0b7a55}
-  button.small-btn.prebtn-on{background:#eef2ff;border-color:#6366f1;color:#3730a3;font-weight:700}
-  .set-tabs button.on{background:#eef2ff;border-color:#6366f1;color:#3730a3;font-weight:700}
-  .set-plot{display:block;width:100%;max-width:420px;height:auto}
-  .set-plot circle{cursor:pointer}
-  .set-plot circle.on{stroke:#111;stroke-width:2}
-  .ctag.A1,.ctag.A2{background:#e4f6ec;color:var(--ok)} .ctag.B{background:#fdecec;color:#b42318} .ctag.C{background:#eef1f5;color:#4a5565}
-  .pill.err{background:#fbe9e7;color:var(--err)}
-  .pill.mute{background:#eef0f3;color:var(--muted)}
-  .msg{padding:8px 11px;border-radius:7px;font-size:12.5px;margin-bottom:8px}
-  .msg.err{background:#fbe9e7;color:#8e2a1e;border:1px solid #f2c9c4}
-  .msg.warn{background:#fdf3e0;color:#7a5410;border:1px solid #f0dfba}
-  .msg.info{background:var(--accent-soft);color:#1c4bb5;border:1px solid #cfe0ff}
-  .muted{color:var(--muted)}
-  .small{font-size:12px}
-  .method{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px}
-  .method.on{border-color:var(--accent);background:#fbfcff}
-  .method .head{display:flex;align-items:center;gap:8px}
-  .method .head input{width:auto}
-  .method .name{font-weight:650;font-size:13px}
-  .method .opts{margin-top:8px;display:none}
-  .method.on .opts{display:block}
-  .row{display:flex;align-items:center;gap:8px}
-  .chk{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);
-       text-transform:none;letter-spacing:0;font-weight:400;margin:0}
-  .chk input{width:auto}
-  pre.log{background:#12161c;color:#d5dde6;padding:12px;border-radius:8px;font-size:11.5px;
-          max-height:340px;overflow:auto;margin:0;white-space:pre-wrap;word-break:break-all}
-  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 14px}
-  .tabs button{background:none;border:none;border-bottom:2px solid transparent;padding:8px 10px;
-               cursor:pointer;font-size:12.5px;color:var(--muted)}
-  .tabs button.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
-  .empty{padding:34px 14px;text-align:center;color:var(--muted);font-size:13px}
-  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:2px 0 8px}
-  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;
-            vertical-align:-1px}
-  svg text{font-family:inherit}
-  .best{color:var(--ok);font-weight:700}
-  .runitem{border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:9px;
-           cursor:pointer;background:#fff;transition:border-color .12s,box-shadow .12s}
-  .runitem:hover{border-color:var(--accent);box-shadow:0 1px 6px rgba(47,109,246,.09)}
-  .runitem .t{font-weight:650;font-size:13.5px}
-  .resultchip{display:inline-flex;align-items:center;gap:5px;background:#f5f7fa;
-              border:1px solid #e8ecf1;border-radius:7px;padding:3px 9px;font-size:12px}
-  .resultchip.best-chip{background:#e9f7ef;border-color:#bfe6cd}
-  .resultchip b{font-variant-numeric:tabular-nums}
-  .detailbar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-  .detailtitle{font-size:18px;font-weight:700}
-  .flexwrap{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .spinner{width:13px;height:13px;border:2px solid #cfe0ff;border-top-color:var(--accent);
-           border-radius:50%;display:inline-block;animation:spin .8s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .hero{padding:6px 2px 16px}
-  .hero h2{margin:0 0 6px;font-size:22px;font-weight:680}
-  .hero p{margin:0;color:var(--muted);font-size:13.5px;max-width:760px}
-  .solvergrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
-  .solvercard{border:1.5px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;
-              background:#fff;transition:border-color .12s,background .12s;position:relative}
-  .solvercard:hover{border-color:#b9cdf7}
-  .solvercard.on{border-color:var(--accent);background:#fbfcff}
-  .solvercard.off{opacity:.62;cursor:not-allowed;background:#fafbfc}
-  .solvercard .tick{width:18px;height:18px;border:1.5px solid var(--line);border-radius:5px;
-                    display:inline-flex;align-items:center;justify-content:center;
-                    font-size:12px;color:#fff;flex:none}
-  .solvercard.on .tick{background:var(--accent);border-color:var(--accent)}
-  .solvercard h3{margin:0;font-size:14.5px;font-weight:650}
-  .solvercard .paper{color:var(--muted);font-size:12px;margin-top:2px}
-  .solvercard .desc{font-size:12.5px;color:#404a55;margin-top:9px;line-height:1.55}
-  .solvercard .foot{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .tag{background:#eef1f5;color:#4b5662;border-radius:5px;padding:1px 7px;font-size:11px}
-  .figwrap{border:1px solid var(--line);border-radius:8px;overflow:auto;background:#fff}
-  .figwrap img{display:block;width:100%;height:auto}
-  /* 파라미터 라벨은 한글이므로 대문자 변환을 끄고, 아래에 설명을 붙인다 */
-  label.lbl{text-transform:none;letter-spacing:0;font-size:11.5px;color:#4b5662;
-            font-weight:600;margin-bottom:4px}
-  .hint{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.45}
-  .derived{margin-top:12px;background:#f7f9fc;border:1px solid #e6ecf5;border-radius:8px;
-           padding:10px 12px;font-size:12px;line-height:1.75;color:#3b4654}
-  .derived b{color:var(--text)}
-  .derived .k{display:inline-block;min-width:96px;color:var(--muted)}
 
-  /* ---------- 이 프로젝트 전용 ---------- */
-  .gensec{margin-bottom:12px}
-  .gentitle{font-size:12px;font-weight:700;color:#3b4654;margin-bottom:6px;padding-bottom:4px;border-bottom:1px dashed #dde5f0}
-  .gengrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px 10px;align-items:end}
-  .gengrid input{min-width:0;font-variant-numeric:tabular-nums}
-  label.pickrow{text-transform:none;letter-spacing:0;font-weight:400;color:var(--text);margin:0}
-  .seqcard > h2 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
-  table.seq td{padding:3px 4px}
-  table.seq th{padding:6px 4px}
-  table.seq input, table.seq select{padding:3px 5px;font-size:12.5px}
-  table.seq td.k{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;width:22px}
-  table.seq tr.rh td{background:#fbfaff}
-  table.seq .mv{display:flex;gap:2px}
-  table.seq .mv button{padding:2px 6px;font-size:11px}
-  .typechip{display:inline-block;min-width:26px;text-align:center;border-radius:4px;
-            font-size:10.5px;font-weight:700;color:#fff;padding:1px 4px}
-  .t-DS{background:var(--t-ds)} .t-LD{background:var(--t-ld)}
-  .t-GI{background:var(--t-gi)} .t-GO{background:var(--t-go)} .t-BK{background:var(--t-bk);color:#3d4652}
-  .t-RH{background:var(--t-rh)} .t-AS{background:var(--t-assist)}
-  .impr{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;
-        padding:12px 14px;border-top:1px solid var(--line)}
-  .impr .box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fbfcfe}
-  .impr-h{font-size:13px;font-weight:700;padding:12px 14px 0;display:flex;gap:8px;align-items:center}
-  .impr-h + .impr{border-top:0;padding-top:8px}
-  .bk-grp-h{font-size:13.5px;font-weight:750;padding:14px 14px 2px;margin-top:6px;border-top:2px solid var(--line);color:var(--text)}
-  .bk-grp-h .muted{font-weight:500;font-size:12px}
-  #compare-table tr.bkgrp td,#compare-table-saved tr.bkgrp td{background:#f3f5f8;font-size:12px;padding-top:7px;padding-bottom:7px;border-top:2px solid var(--line)}
-  .bkpair{padding:10px 14px 4px}
-  .bkpair h3{font-size:13px;margin:0 0 6px}
-  .bkpair table{width:100%;border-collapse:collapse;font-size:12.5px}
-  .bkpair th{font-size:11.5px;color:var(--muted);font-weight:600;text-align:right;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-  .bkpair th:first-child,.bkpair td:first-child{text-align:left}
-  .bkpair th.grp{text-align:center;border-bottom:1px solid var(--line)}
-  .bkpair td{text-align:right;padding:5px 8px;border-bottom:1px solid #eef0f3;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .bkpair td.sep,.bkpair th.sep{border-left:1px solid var(--line)}
-  .bkpair .good{color:var(--ok);font-weight:650} .bkpair .bad{color:var(--err);font-weight:650} .bkpair .warn{color:#b54708;font-weight:650}
-  .bkpair .ref{display:block;font-size:10.5px;color:var(--muted);font-weight:400}
-  .impr.roll{border-top:1px dashed #e6defc}
-  .impr.roll .box{background:#faf8ff;border-color:#e6defc}
-  .impr.roll .k{color:#6d28d9}
-  .impr .warn{color:#b54708}
-  .impr .k{font-size:11px;color:var(--muted);font-weight:600}
-  .impr .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
-  .impr .sub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .impr .good{color:var(--ok)} .impr .bad{color:var(--err)}
-  .vsact .good{color:var(--ok)} .vsact .warn{color:#b54708}
-  .seqline{font-size:12px;line-height:1.9}
-  .seqline .tk{display:inline-block;border-radius:4px;padding:0 5px;margin:1px 0;background:#f1f3f6}
-  .seqline .tk.rh{background:#eef0f3;color:#56606c}
-  .seqline .tk.as{background:#efe9ff;color:#5b34c9;font-weight:600}
-  .preview{border:1px solid var(--line);border-radius:8px;background:#fff;overflow-x:auto}
-  .nbpath{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f3f5f8;
-          padding:2px 6px;border-radius:4px;word-break:break-all}
-  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f3f5f8;padding:1px 4px;border-radius:3px}
-  #ver-banner{display:none;position:sticky;top:0;z-index:50;padding:9px 16px;font-size:13px;
-              background:#fff4d6;border-bottom:1px solid #f0c75e;color:#5c4400;align-items:center;gap:10px}
-  #ver-banner.show{display:flex}
-  #ver-banner button{margin-left:auto}
+  /* ---- 결과 보관함 · 인스턴스 목록 ---- */
+  .runitem{border:1px solid var(--line-2);border-radius:6px;padding:12px 14px;margin-bottom:8px;cursor:pointer;background:#fff;
+           transition:border-color .12s}
+  .runitem:hover{border-color:#9fb0c4;box-shadow:inset 3px 0 0 var(--yellow)}
+  .runitem .t{font-weight:600;font-size:14.5px;color:var(--ink)}
+  .resultchip{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:5px;
+              padding:3px 9px;font-size:12.5px}
+  .resultchip.best-chip{background:var(--ok-soft);border-color:#bfe2cc}
+  .resultchip b{font-variant-numeric:tabular-nums}
+  .detailbar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .detailtitle{font-size:22px;font-weight:650;color:var(--ink);letter-spacing:-.015em}
+  .flexwrap{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+  /* ---- 논문 표 고르기 ---- */
+  .picker{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+  .picker-head{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--panel-2);border-bottom:1px solid var(--line-2);font-size:13px;flex-wrap:wrap}
+  .picker-head .right{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .picker-body{max-height:300px;overflow-y:auto}
+  .pickrow{display:grid;grid-template-columns:20px minmax(120px,1.4fr) minmax(100px,1.2fr) 110px minmax(140px,1.6fr) 140px;
+           gap:10px;align-items:center;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line-2);cursor:pointer}
+  label.pickrow{color:var(--text);margin:0;font-weight:400}
+  .pickrow:last-child{border-bottom:none}
+  .pickrow:hover{background:#f6f8fa}
+  .pickrow.on{background:var(--yellow-soft)}
+  .pickrow input{width:auto;margin:0}
+  .pickrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-name{font-weight:600}
+  .pk-when{text-align:right;font-size:12px}
+  .pk-n{font-variant-numeric:tabular-nums;font-size:12px}
+  .mchip{display:inline-block;padding:1px 6px;margin-right:4px;border-radius:3px;background:#eef1f4;color:var(--muted);font-size:11px;font-weight:600}
+  .mchip.opt{background:var(--ok-soft);color:var(--ok)}
+  @media (max-width:760px){.pickrow{grid-template-columns:20px minmax(0,1fr) 90px}.pickrow .pk-inst,.pickrow .pk-m,.pickrow .pk-when{display:none}}
 </style>
 </head>
 <body>
 <header>
   <a class="brand" id="brand-home" title="홈으로">
     <span class="brand-mark">POLAB</span>
-    <span class="brand-title">Rehandle 협업 스케줄링 <b>Web</b></span>
+    <span class="brand-title">Rehandle 협업 스케줄링</span>
   </a>
-  <span class="sub">비교군 vs 협업 모델 → 같은 인스턴스 → 결과 보관</span>
   <nav>
     <button data-tab="home" class="active">홈</button>
     <button data-tab="run">실행</button>
@@ -306,10 +400,10 @@
 <!-- ==================== HOME ==================== -->
 <section id="tab-home">
   <div class="hero">
-    <h2>반대편 크레인이 Rehandle을 도와주면 얼마나 좋아질까</h2>
-    <p>작업 순서가 정해진(predetermined) twin crane 블록에서, 반출·적하 전에 필요한 rehandle을
-       반대편 크레인이 대신 해주는 <b>협업 모델</b>과 지금처럼 원래 크레인이 다 하는 <b>비교군</b>을
-       같은 인스턴스로 돌려 비교합니다. 두 모델 모두 <code>model/</code> 폴더의 노트북을 그대로 실행합니다.</p>
+    <h2>반대편 크레인이 rehandle 을 도우면 트럭 대기가 얼마나 줄까</h2>
+    <p>작업 순서가 정해진 트윈 크레인 블록에서, 적하 · 반출 전에 필요한 rehandle 을 반대편 크레인이 대신하는 <b>협업</b>과
+       지금처럼 원래 크레인이 다 하는 <b>비교군</b>을 같은 인스턴스로 돌려 비교합니다.
+       MIP 는 <code>model/</code> 폴더의 노트북을 그대로 실행하고, 휴리스틱과 롤링은 같은 제약으로 검사합니다.</p>
   </div>
 
   <div class="card" id="server-status-card" style="display:none">
@@ -318,36 +412,35 @@
   </div>
 
   <div class="card">
-    <h2>비교할 모델 <span class="muted" id="home-count"></span>
-      <span class="right">
-        <button class="ghost" id="home-all">전체 선택</button>
-        <button class="ghost" id="home-none">전체 해제</button>
-      </span>
-    </h2>
-    <div class="body"><div class="solvergrid" id="home-solvers"></div></div>
+    <h2>시작하기</h2>
+    <div class="body">
+      <div class="home-start">
+        <div>
+          <label for="home-instance">인스턴스</label>
+          <select id="home-instance"></select>
+        </div>
+        <button class="btn" id="home-start">고른 모델로 실행 화면 열기</button>
+      </div>
+      <div class="hint" id="home-hint"></div>
+    </div>
   </div>
 
   <div class="card">
-    <h2>인스턴스</h2>
-    <div class="body">
-      <div class="grid2">
-        <div>
-          <label>시작할 인스턴스</label>
-          <select id="home-instance"></select>
-        </div>
-        <div style="display:flex;align-items:flex-end">
-          <button class="btn" id="home-start" style="width:100%">선택한 모델로 실험 시작 →</button>
-        </div>
-      </div>
-      <div class="small muted" style="margin-top:8px" id="home-hint"></div>
-    </div>
+    <h2>비교할 모델 <span class="muted" id="home-count"></span>
+      <span class="right">
+        <button class="ghost" id="home-all">모두 고르기</button>
+        <button class="ghost" id="home-none">모두 풀기</button>
+      </span>
+    </h2>
+    <div class="body" id="home-solvers"></div>
   </div>
 
   <div class="card">
     <h2>노트북 연결</h2>
     <div class="body small">
       <div id="home-notebooks"></div>
-      <div class="msg info" style="margin-top:10px">
+      <details style="margin-top:10px"><summary class="muted">웹이 노트북의 어디를 바꿔 넣는지</summary>
+      <div class="msg info" style="margin-top:8px">
         모델은 계속 노트북에서 고치면 됩니다. 웹은 실행할 때마다 노트북을 읽어서 아래 지점만 바꿔 넣습니다.
         <ul style="margin:6px 0 0;padding-left:18px;line-height:1.8">
           <li>데이터 셀: <code>N_BAY</code>, <code>Seq_SC = {…}</code>, <code>Seq_LC = {…}</code></li>
@@ -357,7 +450,7 @@
           <li>시각화 셀: <code>crane_colors = {</code> 가 있는 셀 (실패해도 해는 유지)</li>
         </ul>
         이 이름들만 그대로 두면 웹이 자동으로 따라갑니다.
-      </div>
+      </div></details>
     </div>
   </div>
 </section>
@@ -590,44 +683,48 @@
 
     <!-- RIGHT -->
     <div>
-      <div class="card">
-        <h2>모델</h2>
-        <div class="body">
-          <div class="grid2" style="margin-bottom:10px">
+      <div class="card" id="run-card">
+        <div class="runbar">
+          <div class="go">
+            <div><label for="run-label">실험 이름</label><input id="run-label" placeholder="결과 보관함에서 이 이름으로 찾습니다"></div>
+            <div><label for="run-owner">실행자</label><input id="run-owner" placeholder="이름"></div>
+            <div style="display:flex;gap:6px">
+              <button class="btn" id="btn-run">실행</button>
+              <button class="btn danger-btn" id="btn-cancel" style="display:none">취소</button>
+            </div>
+          </div>
+          <div class="cfg">
             <div>
-              <label class="lbl">목적함수 (두 모델 공통)</label>
+              <label class="lbl" for="run-objective">목적함수 <span class="muted">(모든 모델 공통)</span></label>
               <select id="run-objective">
                 <option value="truck_wait" selected>모든 트럭 대기 합 최소화 (DS·LD·GI·GO)</option>
                 <option value="makespan">makespan 최소화</option>
                 <option value="go_wait">GO 트럭 대기 합만 최소화</option>
               </select>
-              <div class="hint">공정한 비교를 위해 실행마다 하나로 맞춰 두 모델에 같이 넣습니다.
-                트럭 대기 = 트럭 출발 − 도착 (DS·GI 는 집는 순간, LD·GO 는 내려놓는 순간 출발).</div>
             </div>
             <div id="bk-mode-box" style="display:none">
-              <label class="lbl">크레인을 쓸 수 없는 시간 BK <span class="muted" id="bk-mode-count"></span></label>
+              <label class="lbl" for="run-bk">크레인을 쓸 수 없는 시간 BK <span class="muted" id="bk-mode-count"></span></label>
               <select id="run-bk">
                 <option value="both" selected>둘 다 돌려 나란히 보기</option>
                 <option value="bk">BK 포함만 (실제 크레인 여유)</option>
                 <option value="main">본 작업만 (BK 를 뺀 같은 인스턴스)</option>
               </select>
-              <div class="hint">데이터는 한 벌(BK 포함)입니다. 본 작업만은 실행할 때 BK 를 뺍니다 — 크레인 시작 위치 · 준비 시각은 그대로.
-                둘 다면 모델마다 두 번 돌아 시간이 두 배입니다.</div>
             </div>
           </div>
-          <div id="method-list"></div>
-          <div id="validation"></div>
-          <div class="row" style="margin-top:10px;flex-wrap:wrap">
-            <button class="btn" id="btn-run">실행</button>
-            <button class="btn danger-btn" id="btn-cancel" style="display:none">취소</button>
+          <div class="status">
+            <span id="run-picked" class="muted"></span>
             <label class="chk"><input type="checkbox" id="save-result" checked> 결과 저장</label>
             <label class="chk"><input type="checkbox" id="save-instance"> 인스턴스 저장</label>
-            <input id="run-owner" placeholder="실행자 (이름)" style="width:130px">
-            <input id="run-label" placeholder="실험 이름 (필수)" style="width:220px">
-            <span id="run-status" class="small muted"></span>
+            <span id="run-status" style="margin-left:auto"></span>
           </div>
-          <div id="limit-info" class="small muted" style="margin-top:8px"></div>
+          <div id="limit-info" class="small muted"></div>
         </div>
+        <div id="validation" style="padding:10px 16px 0"></div>
+        <div id="method-list"></div>
+        <details style="padding:6px 16px 14px"><summary class="small muted">목적함수 · BK 설명</summary>
+          <div class="hint" style="margin-top:6px">트럭 대기 = 트럭 출발 − 도착 (DS·GI 는 집는 순간, LD·GO 는 내려놓는 순간 출발). 공정하게 비교하려고 실행마다 목적함수 하나를 모든 모델에 같이 넣습니다.<br>
+          BK 데이터는 한 벌(BK 포함)입니다. 본 작업만은 실행할 때 BK 를 빼며, 크레인 시작 위치 · 준비 시각은 그대로입니다. 둘 다면 모델마다 두 번 돌아 시간이 두 배입니다.</div>
+        </details>
       </div>
 
       <div class="card" id="compare-card" style="display:none">
@@ -810,8 +907,11 @@ const api = async (url, opts={}) => {
 };
 const post = (url, body) => api(url, {method:'POST', headers:{'Content-Type':'application/json'},
                                       body:JSON.stringify(body)});
+// 화면 표시용 숫자: 1,000 이상은 자리 구분 + 소수 한 자리까지 (CSV · LaTeX 내보내기는 원래 값)
 const fmt = (v, d=2) => (v===null||v===undefined||v==='') ? '–'
-        : (typeof v === 'number' ? (Number.isInteger(v)?String(v):v.toFixed(d)) : v);
+        : (typeof v === 'number' ? (Math.abs(v) >= 1000
+            ? v.toLocaleString('en-US', {maximumFractionDigits: 1})
+            : (Number.isInteger(v) ? String(v) : v.toFixed(d))) : v);
 const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const stamp = t => new Date(t*1000).toLocaleString('ko-KR');
 const deep = o => JSON.parse(JSON.stringify(o));
@@ -866,17 +966,17 @@ function seqRows(side){
     const canRH = (j.type==='LD' || j.type==='GO');
     return `<tr class="${j.r_c>0?'rh':''}">
       <td class="k">${k+1}</td>
-      <td><input value="${esc(j.id)}" data-s="${side}" data-k="${k}" data-f="id" style="width:74px"></td>
-      <td><select data-s="${side}" data-k="${k}" data-f="type" style="width:60px">
+      <td><input value="${esc(j.id)}" data-s="${side}" data-k="${k}" data-f="id" style="width:66px"></td>
+      <td><select data-s="${side}" data-k="${k}" data-f="type" style="width:58px">
         ${(j.type==='BK' ? ['BK'] : types).map(t=>`<option${j.type===t?' selected':''}>${t}</option>`).join('')}</select></td>
-      <td><input type="number" value="${j.bay}" data-s="${side}" data-k="${k}" data-f="bay" style="width:64px"></td>
+      <td><input type="number" value="${j.bay}" data-s="${side}" data-k="${k}" data-f="bay" style="width:56px"></td>
       <td><input type="number" value="${j.r_c||0}" min="0" data-s="${side}" data-k="${k}" data-f="r_c"
                  style="width:46px"${canRH?'':' disabled'}></td>
       <td>${j.type==='BK' ? `<span class="small muted" title="크레인을 쓸 수 없는 시간 (모형 밖 이동): bay → to, 처리시간 p">→ ${esc(j.to)} · ${esc(j.p)}s</span>`
         : `<input value="${esc(rhText(j))}" placeholder="${canRH && j.r_c? '제자리':''}" data-s="${side}"
-                 data-k="${k}" data-f="rh_d" style="width:130px"${canRH && j.r_c?'':' disabled'}>`}</td>
+                 data-k="${k}" data-f="rh_d" style="width:100%;min-width:76px"${canRH && j.r_c?'':' disabled'}>`}</td>
       <td><input type="number" step="any" min="0" value="${j.a??''}" placeholder="기본" data-s="${side}" data-k="${k}"
-                 data-f="a" style="width:84px"></td>
+                 data-f="a" style="width:74px"></td>
       <td><div class="mv">
         <button class="ghost" data-mv="${side}:${k}:-1" title="위로">↑</button>
         <button class="ghost" data-mv="${side}:${k}:1" title="아래로">↓</button>
@@ -1452,37 +1552,55 @@ $('#btn-json-download').onclick = () => {
 };
 
 // ---------------------------------------------------------------- home
+// 모델 묶음: 정적 (정보를 처음부터 다 앎) / 롤링 (정보가 들어오는 대로 다시 계획)
+const METHOD_GROUPS = [
+  {key:'static', title:'정적', note:'도착 정보를 처음부터 다 안다고 보고 한 번에 계획', test: m => !m.key.startsWith('rolling_')},
+  {key:'rolling', title:'롤링', note:'AGV 는 H분 전, 외부트럭은 도착할 때 알고 새 정보마다 다시 계획', test: m => m.key.startsWith('rolling_')},
+];
 function renderHome(){
   const ms = state.config.methods;
-  $('#home-count').textContent = `(${ms.length})`;
-  $('#home-solvers').innerHTML = ms.map(m => `
-    <div class="solvercard ${m.available ? (state.selected.has(m.key)?'on':'') : 'off'}" data-solver="${m.key}">
-      <div class="row" style="align-items:flex-start">
+  $('#home-count').textContent = `${state.selected.size} / ${ms.length}`;
+  const card = m => `
+    <div class="solvercard ${m.available ? (state.selected.has(m.key)?'on':'') : 'off'}" data-solver="${m.key}" role="checkbox"
+         aria-checked="${state.selected.has(m.key)}" tabindex="${m.available ? 0 : -1}">
+      <div class="row" style="align-items:flex-start;gap:10px">
         <span class="tick">${state.selected.has(m.key)?'✓':''}</span>
-        <div style="flex:1"><h3>${esc(m.label)}</h3><div class="paper">${esc(m.paper||'')}</div></div>
-        ${m.available?'<span class="pill ok">사용 가능</span>':'<span class="pill err">사용 불가</span>'}
+        <div style="flex:1;min-width:0"><h3>${esc(m.label)}</h3>${m.paper ? `<div class="paper">${esc(m.paper)}</div>` : ''}</div>
       </div>
       <div class="desc">${esc(m.description)}</div>
       <div class="foot">
         <span class="tag">${ROLE_LABEL[m.role]||m.role||'모델'}</span>
         <span class="tag">${esc(m.solver)}</span>
+        ${m.available ? '' : '<span class="pill err">사용 불가</span>'}
       </div>
       ${m.available?'':`<div class="msg err small" style="margin-top:9px">${esc(m.unavailable_reason)}</div>`}
-    </div>`).join('');
-  $$('[data-solver]').forEach(el => el.onclick = () => {
+    </div>`;
+  $('#home-solvers').innerHTML = METHOD_GROUPS.map(g => {
+    const list = ms.filter(g.test);
+    return list.length ? `<div class="solvergroup"><h3>${esc(g.title)} <span class="muted">${esc(g.note)}</span></h3>
+      <div class="solvergrid">${list.map(card).join('')}</div></div>` : '';
+  }).join('');
+  const toggle = el => {
     const key = el.dataset.solver, m = ms.find(x=>x.key===key);
     if (!m.available) return;
     state.selected.has(key) ? state.selected.delete(key) : state.selected.add(key);
     renderHome(); syncMethodChecks();
+    const again = $(`[data-solver="${key}"]`); if (again) again.focus();
+  };
+  $$('[data-solver]').forEach(el => {
+    el.onclick = () => toggle(el);
+    el.onkeydown = e => { if (e.key===' ' || e.key==='Enter') { e.preventDefault(); toggle(el); } };
   });
   const n = state.selected.size;
   $('#home-start').disabled = n===0;
-  $('#home-hint').textContent = n===0 ? '모델을 하나 이상 선택하세요.'
-    : n===1 ? '모델 하나만 고르면 개선율은 계산되지 않습니다. 비교하려면 둘 다 고르세요.'
-    : '두 모델을 같은 인스턴스·같은 목적함수로 실행하고 비교군 대비 개선율을 보여줍니다.';
-  $('#home-notebooks').innerHTML = `<div style="margin-bottom:6px">노트북 폴더 <span class="nbpath">${esc(state.config.notebook_dir||'')}</span></div>` +
-    ms.map(m => `<div class="flexwrap" style="margin-bottom:4px">${m.available?'<span class="pill ok">연결됨</span>':'<span class="pill err">없음</span>'}
-      <b>${esc(m.short||m.label)}</b> <span class="muted">${esc(m.key)}</span></div>`).join('');
+  $('#home-hint').textContent = n===0 ? '아래에서 모델을 하나 이상 고르세요.'
+    : n===1 ? '모델 하나만 고르면 개선율은 계산되지 않습니다. 비교군도 같이 고르세요.'
+    : `모델 ${n}개를 같은 인스턴스 · 같은 목적함수로 돌려 비교군 대비 개선율을 봅니다.`;
+  const on = ms.filter(m => m.available).length;
+  $('#home-notebooks').innerHTML = `<div class="nb-line"><span><span class="nb-dot${on===ms.length?'':' off'}"></span>모델 ${on} / ${ms.length}개 쓸 수 있음</span>
+      <span class="muted">노트북 폴더</span> <span class="nbpath">${esc(state.config.notebook_dir||'')}</span></div>` +
+    (on < ms.length ? `<div class="nb-line" style="margin-top:8px">${ms.filter(m => !m.available).map(m =>
+      `<span><span class="nb-dot off"></span><b>${esc(m.short||m.label)}</b> <span class="muted">${esc(m.unavailable_reason||'')}</span></span>`).join('')}</div>` : '');
 }
 
 async function renderServerStatus(){
@@ -1524,36 +1642,87 @@ $('#home-start').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- methods
+// 옵션 라벨: "이름 (단위, 설명) — 더 긴 설명" → 이름 (단위) + 아래 작은 설명
+function splitLabel(s){
+  let [main, ...rest] = String(s||'').split(' — ');
+  let hint = rest.join(' — ');
+  const m = main.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  if (m && m[2].length > 8) {
+    const parts = m[2].split(/,\s*/);
+    const unit = parts[0].length <= 4 ? parts.shift() : '';
+    main = m[1] + (unit ? ` (${unit})` : '');
+    hint = [parts.join(', '), hint].filter(Boolean).join(' — ');
+  }
+  return {main, hint};
+}
+const OPT_DEFAULT = {};
+function optChanged(el){
+  const d = OPT_DEFAULT[el.dataset.opt + '/' + el.dataset.optname];
+  if (el.dataset.opttype==='checkbox') return el.checked !== !!d;
+  if (el.dataset.opttype==='select') return el.value !== String(d);
+  return el.value === '' ? false : Number(el.value) !== Number(d);
+}
+function markOptions(key){
+  const box = $('#m-'+key); if (!box) return;
+  let n = 0;
+  box.querySelectorAll('[data-opt]').forEach(el => {
+    const ch = optChanged(el); n += ch;
+    (el.closest('.optfield') || el.closest('.chk')).classList.toggle('changed', ch);
+  });
+  const b = box.querySelector('.optbtn');
+  if (b) b.innerHTML = (n ? `<span class="chg">${n}개 바꿈</span>` : '') + (box.classList.contains('open') ? '옵션 접기 ▴' : '옵션 ▾');
+}
 function renderMethods(){
-  $('#method-list').innerHTML = state.config.methods.map(m => {
-    const opts = Object.entries(m.options||{}).map(([k,o]) => {
-      if (o.type==='checkbox')
-        return `<div style="display:flex;align-items:flex-end;grid-column:span ${k.length>12?2:1}">
-          <label class="chk"><input type="checkbox" data-opt="${m.key}" data-optname="${k}" data-opttype="checkbox"${o.default?' checked':''}> ${esc(o.label||k)}</label></div>`;
-      if (o.type==='select')
-        return `<div><label>${esc(o.label||k)}</label>
-          <select data-opt="${m.key}" data-optname="${k}" data-opttype="select">${(o.choices||[]).map(c =>
-            `<option value="${esc(c)}"${c===o.default?' selected':''}>${esc(c)}</option>`).join('')}</select></div>`;
-      return `<div><label>${esc(o.label||k)}</label>
-        <input type="number" step="any" value="${o.default}" data-opt="${m.key}" data-optname="${k}"></div>`;
+  const ms = state.config.methods;
+  const row = m => {
+    const entries = Object.entries(m.options||{});
+    entries.forEach(([k,o]) => OPT_DEFAULT[m.key + '/' + k] = o.default);
+    const fields = entries.filter(([k,o]) => o.type!=='checkbox').map(([k,o]) => {
+      const {main, hint} = splitLabel(o.label||k), id = `opt-${m.key}-${k}`;
+      const input = o.type==='select'
+        ? `<select id="${id}" data-opt="${m.key}" data-optname="${k}" data-opttype="select">${(o.choices||[]).map(c =>
+            `<option value="${esc(c)}"${c===o.default?' selected':''}>${esc(c)}</option>`).join('')}</select>`
+        : `<input id="${id}" type="number" step="any" value="${o.default}" data-opt="${m.key}" data-optname="${k}">`;
+      return `<div class="optfield"><label for="${id}">${esc(main)}</label>${input}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`;
+    }).join('');
+    const checks = entries.filter(([k,o]) => o.type==='checkbox').map(([k,o]) => {
+      const {main, hint} = splitLabel(o.label||k);
+      return `<label class="chk" title="${esc(hint)}"><input type="checkbox" data-opt="${m.key}" data-optname="${k}" data-opttype="checkbox"${o.default?' checked':''}> ${esc(main)}</label>`;
     }).join('');
     return `<div class="method" id="m-${m.key}">
       <div class="head">
-        <input type="checkbox" data-m="${m.key}"${m.available?'':' disabled'}>
-        <span class="name">${esc(m.label)}</span>
+        <input type="checkbox" id="mk-${m.key}" data-m="${m.key}"${m.available?'':' disabled'}>
+        <label class="name" for="mk-${m.key}" style="margin:0;font-size:14px;color:var(--text)">${esc(m.label)}</label>
         <span class="tag">${ROLE_LABEL[m.role]||m.role||'모델'}</span>
         ${m.available ? '' : '<span class="pill err">사용 불가</span>'}
-        <span class="muted small" style="margin-left:auto">${esc(m.solver)}</span>
+        ${entries.length ? `<button class="optbtn" type="button" aria-expanded="false" data-optbtn="${m.key}">옵션</button>` : ''}
       </div>
-      <div class="small muted" style="margin-top:4px">${esc(m.description)}</div>
-      ${m.available?'':`<div class="msg err small" style="margin-top:6px">${esc(m.unavailable_reason)}</div>`}
-      <div class="opts"><div class="grid3">${opts}</div></div>
+      <div class="desc">${esc(m.description)}</div>
+      ${m.available?'':`<div class="msg err small" style="margin:6px 0 0 24px">${esc(m.unavailable_reason)}</div>`}
+      ${entries.length ? `<div class="opts">${fields ? `<div class="optgrid">${fields}</div>` : ''}${checks ? `<div class="optchecks">${checks}</div>` : ''}
+        <div class="hint" style="margin-top:8px">${esc(m.solver)}</div></div>` : ''}
     </div>`;
+  };
+  $('#method-list').innerHTML = METHOD_GROUPS.map(g => {
+    const list = ms.filter(g.test);
+    return list.length ? `<div class="mgroup"><div class="mgroup-h"><b>${esc(g.title)}</b><span class="muted">${esc(g.note)}</span>
+      <span class="right"><button class="ghost small-btn" data-gsel="${g.key}">모두</button><button class="ghost small-btn" data-gnone="${g.key}">풀기</button></span></div>
+      ${list.map(row).join('')}</div>` : '';
   }).join('');
   $$('[data-m]').forEach(el => el.onchange = () => {
     el.checked ? state.selected.add(el.dataset.m) : state.selected.delete(el.dataset.m);
-    $('#m-'+el.dataset.m).classList.toggle('on', el.checked);
+    syncMethodChecks();
   });
+  $$('[data-optbtn]').forEach(b => b.onclick = () => {
+    const box = $('#m-'+b.dataset.optbtn), open = !box.classList.contains('open');
+    box.classList.toggle('open', open); b.setAttribute('aria-expanded', open); markOptions(b.dataset.optbtn);
+  });
+  $$('#method-list [data-opt]').forEach(el => el.addEventListener(el.tagName==='SELECT' || el.type==='checkbox' ? 'change' : 'input', () => markOptions(el.dataset.opt)));
+  const pick = (gk, on) => { const g = METHOD_GROUPS.find(x => x.key===gk);
+    ms.filter(g.test).filter(m => m.available).forEach(m => on ? state.selected.add(m.key) : state.selected.delete(m.key)); syncMethodChecks(); };
+  $$('[data-gsel]').forEach(b => b.onclick = () => pick(b.dataset.gsel, true));
+  $$('[data-gnone]').forEach(b => b.onclick = () => pick(b.dataset.gnone, false));
+  ms.forEach(m => markOptions(m.key));
   syncMethodChecks();
 }
 function syncMethodChecks(){
@@ -1561,6 +1730,8 @@ function syncMethodChecks(){
     el.checked = state.selected.has(el.dataset.m);
     $('#m-'+el.dataset.m).classList.toggle('on', el.checked);
   });
+  const n = state.selected.size, picked = $('#run-picked');
+  if (picked) picked.textContent = n ? `모델 ${n}개 고름` : '모델을 고르세요';
 }
 const selectedMethods = () => $$('[data-m]').filter(e=>e.checked).map(e=>e.dataset.m);
 function collectOptions(){
@@ -1740,7 +1911,7 @@ function bkPairHTML(rs, act){
       <td class="sep">${fmt(tw(a))}</td><td>${fmt(tw(b))}</td><td title="BK 포함 − 본 작업만, 본 작업만 대비"><span class="${up == null ? '' : (up > 0.05 ? 'warn' : '')}">${sg(up)}</span></td>
       ${hasAct ? actCell('bk', k, 'sep') + actCell('main', k) : ''}
       ${refCell('bk', k, 'sep')}${refCell('main', k)}</tr>`; }).join('');
-  return `<div class="bkpair"><h3>BK 포함 vs 본 작업만 <span class="muted small" style="font-weight:500">— 같은 인스턴스를 두 시뮬레이션으로. Σ 트럭 대기 (s)</span></h3>
+  return `<div class="bkpair"><h3>BK 포함 vs 본 작업만 <span class="muted small" style="font-weight:400">같은 인스턴스를 두 시뮬레이션으로, Σ 트럭 대기 (s)</span></h3>
     <div style="overflow-x:auto"><table><thead>
       <tr><th></th><th class="grp sep" colspan="3">Σ 트럭 대기</th>${hasAct ? '<th class="grp sep" colspan="2" title="(방법 − 실제) / 실제. 협업 없음 · 비교군이 0 에 가까우면 현재 운영을 잘 재현">실제 기록 대비</th>' : ''}<th class="grp sep" colspan="2" title="같은 모드 안에서의 개선. 롤링 협업 방법은 협업 없음 대비(협업 효과), 나머지는 비교군 대비">같은 모드 기준 대비</th></tr>
       <tr><th>모델</th><th class="sep">BK 포함</th><th>본 작업만</th><th title="BK 가 늘린 대기 = (BK 포함 − 본 작업만) / 본 작업만">BK 몫</th>${hasAct ? '<th class="sep">BK 포함</th><th>본 작업만</th>' : ''}<th class="sep">BK 포함</th><th>본 작업만</th></tr>
@@ -1784,11 +1955,13 @@ function compareTableHTML(rs, act){
   const body = groups.map(g => {
     // 가장 좋은 값은 같은 모드 안에서만 (BK 포함과 본 작업만은 다른 문제)
     const ok = g.rs.filter(r => r.makespan != null);
-    const bestMs = ok.length ? Math.min(...ok.map(r=>r.makespan)) : null;
-    const bestOf = k => { const v = ok.map(r=>M(r)[k]).filter(v=>typeof v==='number'); return v.length ? Math.min(...v) : null; };
+    // 모두 같은 값이면 강조하지 않음
+    const minIfDiff = v => (v.length > 1 && Math.min(...v) < Math.max(...v)) ? Math.min(...v) : null;
+    const bestMs = minIfDiff(ok.map(r=>r.makespan));
+    const bestOf = k => minIfDiff(ok.map(r=>M(r)[k]).filter(v=>typeof v==='number'));
     const bestTw = bestOf('truck_wait_sum'), bestGw = bestOf('go_wait_sum');
     const B = (r,k,b) => (M(r)[k]===b && ok.length>1) ? 'best' : '';
-    const hdr = multi ? `<tr class="bkgrp"><td colspan="${ncol}"><b>${esc(g.label)}</b> <span class="muted">— ${esc(BK_GRP_NOTE[g.v]||'')}</span></td></tr>` : '';
+    const hdr = multi ? `<tr class="bkgrp"><td colspan="${ncol}"><b>${esc(g.label)}</b> <span class="muted">${esc(BK_GRP_NOTE[g.v]||'')}</span></td></tr>` : '';
     return hdr + g.rs.map(r => `<tr>
       <td><b>${esc(multi ? LBL(r) : r.label)}</b></td><td>${statusPill(r.status)}</td>
       <td class="num ${r.makespan===bestMs&&ok.length>1?'best':''}">${fmt(r.makespan)}</td>
@@ -1895,54 +2068,51 @@ function improvementHTML(rs){
   const groups = bkGroups(rs);
   if (groups.length < 2 && !(groups[0] && groups[0].v)) return improvementGroupHTML(rs);
   return groups.map(g => { const inner = improvementGroupHTML(g.rs);
-    return inner ? `<div class="bk-grp-h">${esc(g.label)} <span class="muted">— ${esc(BK_GRP_NOTE[g.v]||'')}</span></div>` + inner : ''; }).join('');
+    return inner ? `<div class="bk-grp-h">${esc(g.label)} <span class="muted">${esc(BK_GRP_NOTE[g.v]||'')}</span></div>` + inner : ''; }).join('');
 }
 function improvementGroupHTML(rs){
   const sbase = rs.find(r => BASE(r)==='baseline' && r.makespan!=null);
   const rbase = rs.find(r => BASE(r)==='rolling_baseline' && r.makespan!=null);
   const others = rs.filter(r => BASE(r)!=='baseline' && r.makespan!=null);
   if (!others.length || (!sbase && !others.some(r => M(r).rolling))) return '';
-  return others.map(r => {
-    const head = `<div class="impr-h">${esc(r.label)}${M(r).rolling ? ' <span class="tag">롤링</span>' : ''}</div>`;
-    const roll = M(r).rolling ? rollingCardsHTML(r, rs) : '';
-    if (BASE(r)==='rolling_baseline') return head + rollBaseHTML(r) + roll;
-    // 롤링 방법은 같은 정보 조건의 롤링 비교군과, 정적 방법은 정적 비교군과 비교
-    const base = (M(r).rolling && rbase) ? rbase : sbase;
-    const bname = (M(r).rolling && rbase) ? '롤링 비교군' : '비교군';
-    if (!base) return head + roll;
-    const dm = pct(base.makespan, r.makespan), dt = pct(M(base).truck_wait_sum, M(r).truck_wait_sum);
-    const di = pct(M(base).truck_wait_internal, M(r).truck_wait_internal), de = pct(M(base).truck_wait_external, M(r).truck_wait_external);
-    const cls = v => v==null ? '' : (v>0.0001?'good':(v<-0.0001?'bad':''));
-    const sgn = v => v==null ? '–' : (v>0?'−':v<0?'+':'')+Math.abs(v).toFixed(1)+'%';
-    const scB = (M(base).busy_time_per_crane||{}).SC, scR = (M(r).busy_time_per_crane||{}).SC;
-    const lcB = (M(base).busy_time_per_crane||{}).LC, lcR = (M(r).busy_time_per_crane||{}).LC;
-    return head + `<div class="impr">
-      <div class="box"><div class="k">makespan (${bname} 대비)</div>
-        <div class="v ${cls(dm)}">${sgn(dm)}</div>
-        <div class="sub">${fmt(base.makespan)} → ${fmt(r.makespan)}</div></div>
-      <div class="box"><div class="k">Σ 트럭 대기 (전체, ${bname} 대비)</div>
-        <div class="v ${cls(dt)}">${sgn(dt)}</div>
-        <div class="sub">${fmt(M(base).truck_wait_sum)} → ${fmt(M(r).truck_wait_sum)}</div></div>
-      <div class="box"><div class="k">내부 트럭 DS·LD / 외부 트럭 GI·GO</div>
-        <div class="v" style="font-size:16px;margin-top:5px"><span class="${cls(di)}">${sgn(di)}</span> / <span class="${cls(de)}">${sgn(de)}</span></div>
-        <div class="sub">${fmt(M(base).truck_wait_internal)} → ${fmt(M(r).truck_wait_internal)} · ${fmt(M(base).truck_wait_external)} → ${fmt(M(r).truck_wait_external)}</div></div>
-      <div class="box"><div class="k">적하(LD) 트럭 대기 — 선박으로 나가는 컨테이너</div>
-        ${(() => { const b = ((M(base).truck_wait_by_type||{}).LD||{}), x = ((M(r).truck_wait_by_type||{}).LD||{});
-          const d = pct(b.sum, x.sum);
-          return b.n ? `<div class="v ${cls(d)}">${sgn(d)}</div>
-            <div class="sub">${fmt(b.sum)} → ${fmt(x.sum)} · 1대 평균 ${(b.avg/60).toFixed(1)} → ${(x.avg/60).toFixed(1)}분 (${b.n}대)</div>`
-            : `<div class="v">–</div><div class="sub">적하 작업 없음</div>`; })()}</div>
-      <div class="box"><div class="k">반대편 크레인이 대신한 rehandle</div>
-        <div class="v">${M(r).n_assisted||0} <span class="sub">/ ${M(r).n_rehandles||0}</span></div>
-        <div class="sub">SC가 ${(M(r).assisted_by||{}).SC||0} · LC가 ${(M(r).assisted_by||{}).LC||0}</div></div>
-      <div class="box"><div class="k">지원 효과 (겹침 / 기다림)</div>
-        <div class="v" style="font-size:15px;margin-top:6px">${M(r).n_assisted ? `${fmt(M(r).assist_overlap)} s / ${fmt(M(r).assist_home_wait)} s` : '–'}</div>
-        <div class="sub">${M(r).n_assisted ? `지원 rehandle ${fmt(M(r).assist_time)} s 중 원래 크레인이 다른 작업 중이던 비율 ${M(r).assist_overlap_rate==null?'–':(M(r).assist_overlap_rate*100).toFixed(0)+'%'} · 기다림 = 원래 크레인이 rehandle 끝나기를 기다린 시간` : '지원한 rehandle 없음'}</div></div>
-      <div class="box"><div class="k">작업 시간 합 (SC / LC)</div>
-        <div class="v" style="font-size:15px;margin-top:6px">${fmt(scB)} → <b>${fmt(scR)}</b> / ${fmt(lcB)} → <b>${fmt(lcR)}</b></div>
-        <div class="sub">rehandle 을 넘겨받은 쪽은 늘고, 넘긴 쪽은 줄어듭니다</div></div>
-    </div>` + roll;
+  const cls = v => v==null ? '' : (v>0.0001?'good':(v<-0.0001?'bad':''));
+  const sgn = v => v==null ? '–' : (v>0?'−':v<0?'+':'')+Math.abs(v).toFixed(1)+'%';
+  const cell = (b, x) => { const d = pct(b, x);
+    return `<td class="num"><span class="v ${cls(d)}">${sgn(d)}</span><span class="ft">${fmt(b)} → ${fmt(x)}</span></td>`; };
+  const dash = n => Array.from({length:n}, () => '<td class="num muted">–</td>').join('');
+  const rows = others.map(r => {
+    const m = M(r), roll = m.rolling ? ' <span class="tag">롤링</span>' : '';
+    const assist = `<td class="num"><span class="v">${m.n_assisted||0}<span class="muted" style="font-size:12px;font-weight:500"> / ${m.n_rehandles||0}</span></span>
+      <span class="ft">SC가 ${(m.assisted_by||{}).SC||0} · LC가 ${(m.assisted_by||{}).LC||0}</span></td>`;
+    const ov = `<td class="num"><span class="v" style="font-size:13.5px">${m.n_assisted ? `${fmt(m.assist_overlap)} / ${fmt(m.assist_home_wait)}` : '–'}</span>
+      <span class="ft">${m.n_assisted && m.assist_overlap_rate!=null ? `겹침 ${(m.assist_overlap_rate*100).toFixed(0)}%` : ''}</span></td>`;
+    if (BASE(r)==='rolling_baseline') {
+      const v = m.vs_actual_pct;
+      return `<tr><td>${esc(LBL(r))}${roll}<span class="ft" style="font-weight:400">현재 운영 재현 · 실제 기록 대비 ${v==null ? '–' : (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'%'}</span></td>${dash(5)}${assist}${ov}${dash(1)}</tr>`;
+    }
+    const base = (m.rolling && rbase) ? rbase : sbase;
+    if (!base) return `<tr><td>${esc(LBL(r))}${roll}</td>${dash(5)}${assist}${ov}${dash(1)}</tr>`;
+    const B = M(base), bl = ((B.truck_wait_by_type||{}).LD||{}), xl = ((m.truck_wait_by_type||{}).LD||{});
+    const scB = (B.busy_time_per_crane||{}).SC, scR = (m.busy_time_per_crane||{}).SC;
+    const lcB = (B.busy_time_per_crane||{}).LC, lcR = (m.busy_time_per_crane||{}).LC;
+    return `<tr><td>${esc(LBL(r))}${roll}<span class="ft" style="font-weight:400">${(m.rolling && rbase) ? '롤링 비교군 대비' : '비교군 대비'}</span></td>
+      ${cell(B.truck_wait_sum, m.truck_wait_sum)}${cell(base.makespan, r.makespan)}
+      ${cell(B.truck_wait_internal, m.truck_wait_internal)}${cell(B.truck_wait_external, m.truck_wait_external)}
+      ${bl.n ? cell(bl.sum, xl.sum) : '<td class="num muted">적하 없음</td>'}
+      ${assist}${ov}
+      <td class="num"><span class="v" style="font-size:13.5px">${fmt(scR)} / ${fmt(lcR)}</span><span class="ft">SC ${fmt(scB)} → ${fmt(scR)} · LC ${fmt(lcB)} → ${fmt(lcR)}</span></td></tr>`;
   }).join('');
+  const table = `<div class="gain-wrap"><table class="gain"><thead><tr>
+      <th>모델</th><th class="num">Σ 트럭 대기</th><th class="num">makespan</th><th class="num">AGV 대기 (DS·LD)</th>
+      <th class="num">외부트럭 대기 (GI·GO)</th><th class="num" title="선박으로 나가는 컨테이너의 AGV 대기">적하(LD) 대기</th>
+      <th class="num" title="반대편 크레인이 대신한 rehandle / 전체 rehandle">지원 rehandle</th>
+      <th class="num" title="지원 rehandle 시간 중 원래 크레인이 다른 작업을 하던 시간 / 원래 크레인이 rehandle 끝나기를 기다린 시간 (s)">겹침 / 기다림 (s)</th>
+      <th class="num" title="크레인별 작업 시간 합. rehandle 을 넘겨받은 쪽은 늘고, 넘긴 쪽은 줄어듭니다">작업 시간 SC / LC</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  const rolls = others.filter(r => M(r).rolling).map(r => `<details class="rolldet"><summary>${esc(LBL(r))}
+      <span class="muted">${BASE(r)==='rolling_baseline' ? '실제 기록 재현 · ' : ''}정보 · 작업 투입 · 재계획 자세히</span></summary>
+      ${BASE(r)==='rolling_baseline' ? rollBaseHTML(r) : ''}${rollingCardsHTML(r, rs)}</details>`).join('');
+  return `<div class="sec-h">비교군 대비 <span class="muted">− 는 줄어듦 (초록 = 좋아짐). 아래 줄은 비교군 → 이 모델 값</span></div>` + table + rolls;
 }
 
 function renderResults(results = state.results, logs = state.logs, opts = {}){
@@ -2195,17 +2365,22 @@ function ganttSVG(result, T){
 // ---------------------------------------------------------------- saved runs
 async function loadRuns(){ showRunList(); state.runs = (await api('/api/runs')).runs; renderRunList(); }
 function resultChips(summary){
-  const ok = (summary||[]).filter(s=>s.makespan!=null);
-  const best = ok.length ? Math.min(...ok.map(s=>s.makespan)) : null;
-  // BK 포함 / 본 작업만 을 같이 돌린 실행은 같은 모드의 비교군과
-  const baseOf = s => (summary||[]).find(x => (x.base_method||x.method)==='baseline' && (x.variant||'')===(s.variant||''));
-  return (summary||[]).map(s => {
-    const base = baseOf(s);
-    const d = (base && (s.base_method||s.method)!=='baseline') ? pct(base.truck_wait, s.truck_wait) : null;
-    return `<span class="resultchip${s.makespan===best&&ok.length>1?' best-chip':''}">
-      ${esc(s.label||s.method)} ${statusPill(s.status)}
-      <span>ms <b>${fmt(s.makespan)}</b></span><span>트럭대기 <b>${fmt(s.truck_wait)}</b></span>
-      ${d!=null?`<span class="${d>0?'best':''}">(${d>0?'−':'+'}${Math.abs(d).toFixed(1)}%)</span>`:''}</span>`;
+  // BK 포함 / 본 작업만 을 같이 돌린 실행은 모드별로 한 줄씩, 비교군 · 가장 좋은 값도 같은 모드 안에서
+  const groups = [...new Set((summary||[]).map(s => s.variant||''))];
+  return groups.map(v => {
+    const ss = (summary||[]).filter(s => (s.variant||'')===v);
+    const ok = ss.filter(s => s.truck_wait!=null);
+    const best = ok.length > 1 ? Math.min(...ok.map(s => s.truck_wait)) : null;
+    const base = ss.find(x => (x.base_method||x.method)==='baseline');
+    const chips = ss.map(s => {
+      const d = (base && (s.base_method||s.method)!=='baseline') ? pct(base.truck_wait, s.truck_wait) : null;
+      const lab = v ? String(s.label||s.method).replace(/ · (BK 포함|본 작업만)$/, '') : (s.label||s.method);
+      return `<span class="resultchip${s.truck_wait===best?' best-chip':''}">
+        ${esc(lab)} ${statusPill(s.status)}
+        <span>트럭 대기 <b>${fmt(s.truck_wait)}</b></span>${d!=null?`<span class="${d>0?'best':''}">${d>0?'−':'+'}${Math.abs(d).toFixed(1)}%</span>`:''}
+        <span class="muted">ms ${fmt(s.makespan)}</span></span>`;
+    }).join('');
+    return `<div class="flexwrap" style="margin-top:7px">${v ? `<span class="small" style="min-width:64px;font-weight:600;color:var(--ink)">${esc(BK_LABEL[v]||v)}</span>` : ''}${chips}</div>`;
   }).join('');
 }
 function renderRunList(){
@@ -2220,8 +2395,8 @@ function renderRunList(){
         <button class="ghost danger" data-delrun="${esc(r.run_id)}" style="margin-left:auto">삭제</button></div>
       <div class="muted small" style="margin-top:3px">${stamp(r.created_at)} · 인스턴스 <b>${esc(r.instance_name||r.instance_id||'—')}</b>
         · ${r.num_jobs}작업 · RH ${r.num_rehandles}</div>
-      <div class="flexwrap" style="margin-top:7px">${resultChips(r.summary)}</div>
-    </div>`).join('') : '<div class="empty">저장된 결과가 없습니다.</div>';
+      ${resultChips(r.summary)}
+    </div>`).join('') : `<div class="empty">${q ? '검색과 맞는 결과가 없습니다.' : "저장된 결과가 없습니다. 실행 탭에서 '결과 저장' 을 켜고 실행하면 여기에 쌓입니다."}</div>`;
   $$('[data-run]').forEach(el => el.onclick = e => { if (e.target.dataset.delrun) return; openRun(el.dataset.run); });
   $$('[data-delrun]').forEach(el => el.onclick = async e => {
     e.stopPropagation();
