@@ -49,7 +49,7 @@ export async function renderInstanceDetail(page, id) {
         <div class="fact"><div class="k">rehandle</div><div class="v">${f.rh} <small>적하 ${f.rhLd} · 반출 ${f.rhGo}</small></div></div>
         ${f.bk ? `<div class="fact bk"><div class="k">BK</div><div class="v">${f.bk}</div></div>` : ''}
         <div class="fact"><div class="k">야드</div><div class="v">${f.bays} <small>bay</small></div></div></div>
-      <div class="kv" style="margin-top:10px"><span class="k">시간 파라미터</span><span>t̂ ${p.t_hat} · 집기/놓기 ${p.pick}/${p.drop} · ρ ${p.rh_inplace} · 안전 여유 ${p.safety_margin} (안전거리 ${p.safety_margin + 1} bay)</span></div>
+      <div class="kv" style="margin-top:10px"><span class="k">시간 파라미터</span><span>t̂ ${p.t_hat} · 집기/놓기 ${p.pick}/${p.drop} · ρ ${p.rh_inplace}${p.rh_handle != null ? ` · rehandle 집기 + 놓기 ${p.rh_handle}` : ''} · 안전 여유 ${p.safety_margin} (안전거리 ${p.safety_margin + 1} bay)</span></div>
       <details class="fold" style="margin-top:14px"><summary>작업 순서</summary><div style="margin-top:8px">
         <div class="seqline"><b style="color:var(--sc)">SC</b> → ${line(inst.seq_sc)}</div><div class="seqline"><b style="color:var(--lc)">LC</b> → ${line(inst.seq_lc)}</div></div></details>
     </div><div class="preview">${previewSVG(inst)}</div></div></div></div>

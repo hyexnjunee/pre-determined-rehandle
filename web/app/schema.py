@@ -72,6 +72,11 @@ class Params:
     drop: float = 1.0
     safety_margin: int = 1       # 안전거리 = safety_margin + 1 bay
     rh_inplace: float = 3.0      # 같은 bay 안에서 옮기는 rehandle 1개 처리시간
+    rh_handle: float | None = None   # 다른 bay 로 옮기는 rehandle 의 집기 + 놓기 합. None = 본 작업과 같음 (pick + drop)
+
+    def rh_h(self) -> float:
+        """다른 bay 로 옮기는 rehandle 의 집기 + 놓기 합."""
+        return float(self.pick + self.drop) if self.rh_handle is None else float(self.rh_handle)
     default_ready: float = 0.0   # a 를 비웠을 때의 기본값
 
 
@@ -206,6 +211,8 @@ def validate(inst: Instance) -> dict[str, list[str]]:
         errors.append("안전 여유는 0 이상이어야 합니다.")
     if p.rh_inplace <= 0:
         errors.append("제자리 rehandle 처리시간은 0 보다 커야 합니다.")
+    if p.rh_handle is not None and p.rh_handle <= 0:
+        errors.append("rehandle 집기 + 놓기 시간은 0 보다 커야 합니다 (비우면 본 작업과 같음).")
 
     b = inst.block
     for nm, v in (("SC 시작 위치", b.sc_init), ("LC 시작 위치", b.lc_init)):

@@ -104,13 +104,14 @@ function renderEditor() {
         <div><label for="e-name">이름</label><input id="e-name" value="${esc(i.name || '')}"></div>
         <div><label for="e-id">ID</label><input id="e-id" value="${esc(i.id || '')}"></div>
         <div><label for="e-note">메모</label><input id="e-note" value="${esc(i.note || '')}"></div></div></div>
-      <div class="formsec"><h4>야드 · 시간 파라미터 <span class="note">초 단위 실데이터 값: t̂ 1.5 · 집기/놓기 75 · ρ 150</span></h4>
+      <div class="formsec"><h4>야드 · 시간 파라미터 <span class="note">초 단위 실데이터 값: t̂ 2.1 · 집기/놓기 58/92 · rehandle 118 · ρ 111</span></h4>
         <div class="grid gauto">
           ${num('p-nbay', '야드 bay 수 N', b.n_bay, 'min="3" step="1"', `해측 TP 0 · 육측 TP ${b.n_bay + 1}`)}
           ${num('p-t_hat', 't̂ (bay 1칸 이동)', p.t_hat)}
           ${num('p-safety', '안전 여유', p.safety_margin, 'step="1"', `안전거리 ${(+p.safety_margin) + 1} bay`)}
           ${num('p-pick', '집기 시간', p.pick)}${num('p-drop', '놓기 시간', p.drop)}
           ${num('p-rh', '제자리 rehandle 1개 ρ', p.rh_inplace)}
+          ${num('p-rhh', 'rehandle 집기 + 놓기 (비우면 본 작업과 같음)', p.rh_handle ?? '')}
           ${num('p-ready', '기본 a (작업 가능 시각)', p.default_ready, 'min="0"')}
           ${num('p-scinit', 'SC 시작 위치 (bay)', b.sc_init, 'min="0" placeholder="해측 TP 0"')}
           ${num('p-lcinit', 'LC 시작 위치 (bay)', b.lc_init, 'min="0" placeholder="육측 TP"')}
@@ -124,7 +125,7 @@ function renderEditor() {
     i.name = v('e-name'); i.id = v('e-id'); i.note = v('e-note');
     b.n_bay = +v('p-nbay'); b.sc_init = v('p-scinit') === '' ? null : +v('p-scinit'); b.lc_init = v('p-lcinit') === '' ? null : +v('p-lcinit');
     p.t_hat = +v('p-t_hat'); p.safety_margin = +v('p-safety'); p.pick = +v('p-pick'); p.drop = +v('p-drop');
-    p.rh_inplace = +v('p-rh'); p.default_ready = +v('p-ready');
+    p.rh_inplace = +v('p-rh'); p.rh_handle = v('p-rhh') === '' ? null : +v('p-rhh'); p.default_ready = +v('p-ready');
     renderSummary(); renderValidation(); validateSoon();
   };
   $$('#e-name,#e-id,#e-note,[id^="p-"]', box).forEach(el => el.oninput = setP);

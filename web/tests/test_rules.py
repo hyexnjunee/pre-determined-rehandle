@@ -25,6 +25,21 @@ class RulesTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
             return m.solve(inst,opts)
 
+    def test_rh_handle(self):
+        """rehandle 의 집기 + 놓기를 본 작업과 따로: 비우면 예전과 같고, 주면 다른 bay 로 옮기는 rehandle 만 달라진다."""
+        inst=default_instance(); p=inst.params
+        base,_,_=tasks_of(inst,True)
+        inst.params.rh_handle=p.pick+p.drop
+        same,_,_=tasks_of(inst,True)
+        self.assertEqual({k:v.duration for k,v in base.items()},{k:v.duration for k,v in same.items()})
+        inst.params.rh_handle=0.5
+        t,_,_=tasks_of(inst,True)
+        moved=[k for k,v in t.items() if v.type=="RH" and v.o!=v.d]; self.assertTrue(moved)
+        for k,v in t.items():
+            if k in moved: self.assertAlmostEqual(v.duration,abs(v.o-v.d)*p.t_hat+0.5)
+            else: self.assertEqual(v.duration,base[k].duration)
+        self.assertEqual(Instance.from_dict(inst.to_dict()).params.rh_handle,0.5)
+
     def test_random_feasibility(self):
         for seed in range(30):
             inst=generate(seed=seed,n_ds=2,n_ld=2,n_gi=2,n_go=3,rh_prob=.8,rh_move_prob=.7)

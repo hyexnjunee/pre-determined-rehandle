@@ -34,7 +34,7 @@ CSV 중 가장 큰 파일(보통 WAS_ARMG_CAPA_202501_202503.csv, 3개월치)을
 - 트럭 도착 a: REQ_DT − 구간 시작 (초). 구간 시작 전에 요청된 작업은 0 (이미 기다리는 중)
 - 크레인 시작 위치: 구간 시작 직전에 그 크레인이 마지막으로 끝낸 작업의 도착 위치
   (DS · GI · AH → TO_BAY, LD → 해측 TP 0, GO → 육측 TP N+1)
-- 시간 파라미터(초): t̂ 1.5, pick 75, drop 75, ρ 150 (원본 CSV 회귀·중앙값), 안전 여유는 가정값
+- 시간 파라미터(초): t̂ 2.1, pick 58, drop 92 (본 작업 공통), rehandle 집기 + 놓기 118, 같은 bay ρ 111 (2026-11-27 재추정), 안전 여유는 가정값
 - 참고값: 같은 구간의 실제 기록으로 makespan · 트럭 대기를 같은 정의로 계산해 meta.actual 에 둔다
 """
 
@@ -55,7 +55,8 @@ from typing import Any
 from .schema import Block, Instance, Job, Params, new_instance_id
 
 #: 원본 CSV 로 추정한 시간 파라미터 (초)
-REAL_PARAMS = {"t_hat": 1.5, "pick": 75, "drop": 75, "rh_inplace": 150, "default_ready": 0}
+# 2026-11-27 재추정 (2026-04 ~ 09 단계별 시각, analysis/time_params): 예전 1.5 · 75 / 75 · 150 (2025-01 자료, 집기 · 같은 bay 에 빈 이동이 섞여 있었음)
+REAL_PARAMS = {"t_hat": 2.1, "pick": 58, "drop": 92, "rh_inplace": 111, "rh_handle": 118, "default_ready": 0}
 #: 안전 여유 기본값 (가정). 안전거리 = 값 + 1 bay 번호. 현장 값으로 바꿀 것.
 DEFAULT_SAFETY_MARGIN = 3
 #: LD 의 RH_CNT 가 기록되기 시작한 날 (원본 CSV 기준; 그 전에는 LD RH_CNT 가 모두 비어 있음)

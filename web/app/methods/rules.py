@@ -75,7 +75,7 @@ def tasks_of(inst: Instance, split: bool, ld_lookahead: float | None = None):
             rh_time = 0.
             last = None
             for k, dest in enumerate(dests, 1):
-                du = p.rh_inplace if dest == job.bay else abs(dest-job.bay)*p.t_hat+p.pick+p.drop
+                du = p.rh_inplace if dest == job.bay else abs(dest-job.bay)*p.t_hat+p.rh_h()
                 rh_time += du + abs(dest-job.bay)*p.t_hat
                 if split:
                     rid = f"{job.id}_r{k}"
@@ -181,7 +181,7 @@ def objective(inst, tasks, starts, name):
     if name == "makespan":
         return span
     return sum(starts[t]+(inst.params.pick if q.type in ("DS","GI") else q.duration)-q.ready
-               for t,q in tasks.items() if q.type not in ("RH","BK") and (name=="truck_wait" or q.type=="GO")) + .001*span
+               for t,q in tasks.items() if q.type not in ("RH","BK","FX") and (name=="truck_wait" or q.type=="GO")) + .001*span
 
 
 def verify(inst, tasks, seqs, prec, starts, split, swap=None):

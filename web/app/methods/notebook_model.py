@@ -5,7 +5,7 @@
 model/ 폴더의 노트북을 원본 그대로 실행하되 아래 지점만 통합 인스턴스로 갈아끼운다.
 
   데이터 셀    `N_BAY`, `Seq_SC = {...}`, `Seq_LC = {...}`
-  파라미터 셀  `safety_margin`, `t_hat`, `pick`, `drop`, `rh_inplace`, `OBJ`
+  파라미터 셀  `safety_margin`, `t_hat`, `pick`, `drop`, `rh_inplace`, `rh_handle`, `OBJ`
                (+ 어댑터별 스위치: ALLOW_ASSIST, HOME_RH_FIXED)
   솔브 셀      `model.Params.TimeLimit`, OutputFlag, MIPGap, Threads, LogFile, 취소 콜백
   시각화 셀    `crane_colors = {` 가 있는 셀 → soft 셀 (실패해도 해는 유지)
@@ -126,6 +126,7 @@ class NotebookModel(Method):
         values = {
             "safety_margin": num(p.safety_margin), "t_hat": num(p.t_hat),
             "pick": num(p.pick), "drop": num(p.drop), "rh_inplace": num(p.rh_inplace),
+            "rh_handle": num(p.rh_h()),
             "OBJ": repr(obj),
         }
         values["CRANE_READY"] = repr({"SC": float(b.sc_ready or 0.0), "LC": float(b.lc_ready or 0.0)})

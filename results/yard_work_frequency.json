@@ -1,0 +1,1661 @@
+{
+  "source": "/Users/hyeonjun/workspace/2026/Dongwon_Data/20261027 Parquet/20261027",
+  "unit": "One WAS_ARMG_CAPA record; all records retained, including missing timestamps",
+  "quality": [
+    {
+      "records": 6687161,
+      "unique_primary_keys": 6687161,
+      "first_start": "2024-09-23 16:08:38",
+      "last_start": "2026-09-29 13:31:02",
+      "recorded_dates": 731,
+      "missing_start": 147,
+      "missing_completion": 549,
+      "reversed_times": 0
+    }
+  ],
+  "job_types": [
+    {
+      "JOB_TYPE": "AH",
+      "records": 2971729,
+      "pct_all": 44.439321858708055
+    },
+    {
+      "JOB_TYPE": "GI",
+      "records": 757942,
+      "pct_all": 11.334286702533406
+    },
+    {
+      "JOB_TYPE": "DS",
+      "records": 746786,
+      "pct_all": 11.16745955421142
+    },
+    {
+      "JOB_TYPE": "GO",
+      "records": 724127,
+      "pct_all": 10.828616209479629
+    },
+    {
+      "JOB_TYPE": "LD",
+      "records": 717786,
+      "pct_all": 10.733792711137058
+    },
+    {
+      "JOB_TYPE": "RH",
+      "records": 485054,
+      "pct_all": 7.253511617261795
+    },
+    {
+      "JOB_TYPE": "MO",
+      "records": 166398,
+      "pct_all": 2.4883205294444086
+    },
+    {
+      "JOB_TYPE": "MI",
+      "records": 111710,
+      "pct_all": 1.6705145875805891
+    },
+    {
+      "JOB_TYPE": "GC",
+      "records": 4537,
+      "pct_all": 0.06784642989753051
+    },
+    {
+      "JOB_TYPE": "LC",
+      "records": 1092,
+      "pct_all": 0.016329799746110495
+    }
+  ],
+  "job_code_dictionary": [
+    {
+      "COM_CD": "AH",
+      "CD_NM": "AutoShuffling",
+      "CD_DESC": "AutoShuffling"
+    },
+    {
+      "COM_CD": "DS",
+      "CD_NM": "Discharging",
+      "CD_DESC": "Discharging"
+    },
+    {
+      "COM_CD": "GC",
+      "CD_NM": "Gate Cancel",
+      "CD_DESC": "Gate Cancel"
+    },
+    {
+      "COM_CD": "GI",
+      "CD_NM": "Gate In",
+      "CD_DESC": "Gate In"
+    },
+    {
+      "COM_CD": "GO",
+      "CD_NM": "Gate Out",
+      "CD_DESC": "Gate Out"
+    },
+    {
+      "COM_CD": "LC",
+      "CD_NM": "Loading Cancel",
+      "CD_DESC": "Loading Cancel"
+    },
+    {
+      "COM_CD": "LD",
+      "CD_NM": "Loading",
+      "CD_DESC": "Loading"
+    },
+    {
+      "COM_CD": "MI",
+      "CD_NM": "Move In",
+      "CD_DESC": "Move In"
+    },
+    {
+      "COM_CD": "MO",
+      "CD_NM": "Move Out",
+      "CD_DESC": "Move Out"
+    },
+    {
+      "COM_CD": "MV",
+      "CD_NM": "Move",
+      "CD_DESC": "Move"
+    },
+    {
+      "COM_CD": "PK",
+      "CD_NM": "Park",
+      "CD_DESC": "Park"
+    },
+    {
+      "COM_CD": "RH",
+      "CD_NM": "Rehandling",
+      "CD_DESC": "Rehandling"
+    }
+  ],
+  "allocation_code_dictionary": [
+    {
+      "COM_CD": "AHK_A",
+      "CD_NM": "Preadvice RH for AHK",
+      "CD_DESC": "Preadvice RH for AHK"
+    },
+    {
+      "COM_CD": "AHK_B",
+      "CD_NM": "Wrong Boudary RH for AHK",
+      "CD_DESC": "Wrong Boudary RH for AHK"
+    },
+    {
+      "COM_CD": "AHK_C",
+      "CD_NM": "Confirm Cntr RH for AHK",
+      "CD_DESC": "Confirm Cntr RH for AHK"
+    },
+    {
+      "COM_CD": "AHK_G",
+      "CD_NM": "GO Job RH for AHK",
+      "CD_DESC": "GO Job RH for AHK"
+    },
+    {
+      "COM_CD": "AHK_I",
+      "CD_NM": "Import balance for AHK",
+      "CD_DESC": "Import balance for AHK"
+    },
+    {
+      "COM_CD": "AHK_M",
+      "CD_NM": "20feet Dedicated Stacks RH for AHK",
+      "CD_DESC": "20feet Dedicated Stacks RH for AHK"
+    },
+    {
+      "COM_CD": "AHK_P",
+      "CD_NM": "Planned Cntr RH for AHK",
+      "CD_DESC": "Planned Cntr RH for AHK"
+    },
+    {
+      "COM_CD": "INGR",
+      "CD_NM": "Invalid Yard Grounding",
+      "CD_DESC": "Invalid Yard Grounding"
+    },
+    {
+      "COM_CD": "N",
+      "CD_NM": "Inventory Correction",
+      "CD_DESC": null
+    },
+    {
+      "COM_CD": "NB",
+      "CD_NM": "Non-Boundary Allocation",
+      "CD_DESC": "Non-Boundary Yard Allocation"
+    },
+    {
+      "COM_CD": "ONE",
+      "CD_NM": "One Time Housekeeping",
+      "CD_DESC": "One Time Housekeeping"
+    },
+    {
+      "COM_CD": "PF",
+      "CD_NM": "Yard Prefetching Allocation",
+      "CD_DESC": "Yard Prefetching Allocation"
+    },
+    {
+      "COM_CD": "PFI",
+      "CD_NM": "Prefetching Import",
+      "CD_DESC": "Prefetching Import"
+    },
+    {
+      "COM_CD": "PFR",
+      "CD_NM": "Prefetching Reversal",
+      "CD_DESC": "Prefetching Reversal"
+    },
+    {
+      "COM_CD": "PF_AH",
+      "CD_NM": "Prefetching AH",
+      "CD_DESC": "Prefetching AH"
+    },
+    {
+      "COM_CD": "RH",
+      "CD_NM": "Yard ReHandling Allocation",
+      "CD_DESC": "Yard ReHandling Allocation"
+    },
+    {
+      "COM_CD": "RL",
+      "CD_NM": "Yard Relay Allocation",
+      "CD_DESC": "Yard Relay Allocation"
+    },
+    {
+      "COM_CD": "SYA",
+      "CD_NM": "Short Movement Allocation",
+      "CD_DESC": "Short Movement Allocation"
+    },
+    {
+      "COM_CD": "TWO",
+      "CD_NM": "Two Time Housekeeping",
+      "CD_DESC": "Two Time Housekeeping"
+    },
+    {
+      "COM_CD": "USE_WARN",
+      "CD_NM": "Manual Yard Planning",
+      "CD_DESC": null
+    },
+    {
+      "COM_CD": "YA",
+      "CD_NM": "Yard Allocation",
+      "CD_DESC": "Yard Allocation"
+    }
+  ],
+  "ah_subtypes": [
+    {
+      "AH_TYPE": "HK",
+      "records": 1229500,
+      "pct_ah": 41.373220774841855,
+      "pct_all": 18.385978743445836
+    },
+    {
+      "AH_TYPE": "GO",
+      "records": 646608,
+      "pct_ah": 21.758646229181732,
+      "pct_all": 9.669394829883712
+    },
+    {
+      "AH_TYPE": "PF",
+      "records": 321087,
+      "pct_ah": 10.804720080464941,
+      "pct_all": 4.801544332490275
+    },
+    {
+      "AH_TYPE": "RL",
+      "records": 283659,
+      "pct_ah": 9.545251266182078,
+      "pct_all": 4.241844932401059
+    },
+    {
+      "AH_TYPE": null,
+      "records": 274196,
+      "pct_ah": 9.22681711555798,
+      "pct_all": 4.100334955297173
+    },
+    {
+      "AH_TYPE": "RH",
+      "records": 105498,
+      "pct_ah": 3.55005453054434,
+      "pct_all": 1.5776201589882464
+    },
+    {
+      "AH_TYPE": "MO",
+      "records": 73266,
+      "pct_ah": 2.4654334227649963,
+      "pct_all": 1.095621893954699
+    },
+    {
+      "AH_TYPE": "LD",
+      "records": 37896,
+      "pct_ah": 1.2752172220279845,
+      "pct_all": 0.5666978856946917
+    },
+    {
+      "AH_TYPE": "RG",
+      "records": 19,
+      "pct_ah": 0.0006393584340967834,
+      "pct_all": 0.0002841265523590654
+    }
+  ],
+  "groups": [
+    {
+      "category": "rehandling_and_rearrangement",
+      "records": 3456783,
+      "pct_all": 51.69283347596985
+    },
+    {
+      "category": "primary_flow",
+      "records": 2946641,
+      "pct_all": 44.06415517736151
+    },
+    {
+      "category": "move_in_out",
+      "records": 278108,
+      "pct_all": 4.1588351170249975
+    },
+    {
+      "category": "cancel_related",
+      "records": 5629,
+      "pct_all": 0.084176229643641
+    }
+  ],
+  "locations": [
+    {
+      "JOB_TYPE": "AH",
+      "records": 2971729,
+      "same_block": 2971702,
+      "same_bay": 859609
+    },
+    {
+      "JOB_TYPE": "GI",
+      "records": 757942,
+      "same_block": 0,
+      "same_bay": 0
+    },
+    {
+      "JOB_TYPE": "DS",
+      "records": 746786,
+      "same_block": 0,
+      "same_bay": 0
+    },
+    {
+      "JOB_TYPE": "GO",
+      "records": 724127,
+      "same_block": 2,
+      "same_bay": 2
+    },
+    {
+      "JOB_TYPE": "LD",
+      "records": 717786,
+      "same_block": 0,
+      "same_bay": 0
+    },
+    {
+      "JOB_TYPE": "RH",
+      "records": 485054,
+      "same_block": 477077,
+      "same_bay": 119650
+    },
+    {
+      "JOB_TYPE": "MO",
+      "records": 166398,
+      "same_block": 320,
+      "same_bay": 320
+    },
+    {
+      "JOB_TYPE": "MI",
+      "records": 111710,
+      "same_block": 0,
+      "same_bay": 0
+    },
+    {
+      "JOB_TYPE": "GC",
+      "records": 4537,
+      "same_block": 0,
+      "same_bay": 0
+    },
+    {
+      "JOB_TYPE": "LC",
+      "records": 1092,
+      "same_block": 0,
+      "same_bay": 0
+    }
+  ],
+  "overlapping_flags": [
+    {
+      "remote_records": 2064724,
+      "fault_records": 813039,
+      "both_records": 796950
+    }
+  ],
+  "monthly_job_types": [
+    {
+      "work_month": "2024-09",
+      "JOB_TYPE": "AH",
+      "records": 8
+    },
+    {
+      "work_month": "2024-09",
+      "JOB_TYPE": "DS",
+      "records": 9
+    },
+    {
+      "work_month": "2024-09",
+      "JOB_TYPE": "GI",
+      "records": 10
+    },
+    {
+      "work_month": "2024-09",
+      "JOB_TYPE": "GO",
+      "records": 5
+    },
+    {
+      "work_month": "2024-09",
+      "JOB_TYPE": "LD",
+      "records": 4
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "AH",
+      "records": 40229
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "DS",
+      "records": 15097
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "GC",
+      "records": 109
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "GI",
+      "records": 13880
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "GO",
+      "records": 17232
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "LC",
+      "records": 6
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "LD",
+      "records": 15113
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "MI",
+      "records": 816
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "MO",
+      "records": 1189
+    },
+    {
+      "work_month": "2024-10",
+      "JOB_TYPE": "RH",
+      "records": 11376
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "AH",
+      "records": 43073
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "DS",
+      "records": 16317
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "GC",
+      "records": 117
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "GI",
+      "records": 23610
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "GO",
+      "records": 19400
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "LC",
+      "records": 13
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "LD",
+      "records": 20498
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "MI",
+      "records": 1527
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "MO",
+      "records": 2302
+    },
+    {
+      "work_month": "2024-11",
+      "JOB_TYPE": "RH",
+      "records": 10898
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "AH",
+      "records": 43595
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "DS",
+      "records": 24995
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "GC",
+      "records": 134
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "GI",
+      "records": 20284
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "GO",
+      "records": 22522
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "LC",
+      "records": 18
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "LD",
+      "records": 16946
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "MI",
+      "records": 1774
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "MO",
+      "records": 2582
+    },
+    {
+      "work_month": "2024-12",
+      "JOB_TYPE": "RH",
+      "records": 3345
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "AH",
+      "records": 71944
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "DS",
+      "records": 37112
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "GC",
+      "records": 120
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "GI",
+      "records": 26832
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "GO",
+      "records": 30367
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "LC",
+      "records": 40
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "LD",
+      "records": 24891
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "MI",
+      "records": 1386
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "MO",
+      "records": 1761
+    },
+    {
+      "work_month": "2025-01",
+      "JOB_TYPE": "RH",
+      "records": 9231
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "AH",
+      "records": 82935
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "DS",
+      "records": 32302
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "GC",
+      "records": 215
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "GI",
+      "records": 23719
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "GO",
+      "records": 39213
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "LC",
+      "records": 1
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "LD",
+      "records": 20280
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "MI",
+      "records": 1458
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "MO",
+      "records": 2799
+    },
+    {
+      "work_month": "2025-02",
+      "JOB_TYPE": "RH",
+      "records": 11580
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "AH",
+      "records": 89133
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "DS",
+      "records": 29109
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "GC",
+      "records": 280
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "GI",
+      "records": 28201
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "GO",
+      "records": 29889
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "LC",
+      "records": 14
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "LD",
+      "records": 23062
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "MI",
+      "records": 2325
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "MO",
+      "records": 2983
+    },
+    {
+      "work_month": "2025-03",
+      "JOB_TYPE": "RH",
+      "records": 7273
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "AH",
+      "records": 122403
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "DS",
+      "records": 31817
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "GC",
+      "records": 255
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "GI",
+      "records": 34029
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "GO",
+      "records": 35486
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "LC",
+      "records": 10
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "LD",
+      "records": 29076
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "MI",
+      "records": 1906
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "MO",
+      "records": 3510
+    },
+    {
+      "work_month": "2025-04",
+      "JOB_TYPE": "RH",
+      "records": 6162
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "AH",
+      "records": 140227
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "DS",
+      "records": 32928
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "GC",
+      "records": 267
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "GI",
+      "records": 38038
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "GO",
+      "records": 35659
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "LC",
+      "records": 47
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "LD",
+      "records": 31777
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "MI",
+      "records": 2398
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "MO",
+      "records": 5022
+    },
+    {
+      "work_month": "2025-05",
+      "JOB_TYPE": "RH",
+      "records": 8156
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "AH",
+      "records": 119444
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "DS",
+      "records": 22611
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "GC",
+      "records": 234
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "GI",
+      "records": 34935
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "GO",
+      "records": 29164
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "LC",
+      "records": 45
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "LD",
+      "records": 30989
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "MI",
+      "records": 1925
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "MO",
+      "records": 3697
+    },
+    {
+      "work_month": "2025-06",
+      "JOB_TYPE": "RH",
+      "records": 5889
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "AH",
+      "records": 127523
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "DS",
+      "records": 25832
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "GC",
+      "records": 208
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "GI",
+      "records": 39489
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "GO",
+      "records": 31912
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "LC",
+      "records": 12
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "LD",
+      "records": 30609
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "MI",
+      "records": 4450
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "MO",
+      "records": 6963
+    },
+    {
+      "work_month": "2025-07",
+      "JOB_TYPE": "RH",
+      "records": 9803
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "AH",
+      "records": 123946
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "DS",
+      "records": 25082
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "GC",
+      "records": 168
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "GI",
+      "records": 32182
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "GO",
+      "records": 27929
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "LC",
+      "records": 36
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "LD",
+      "records": 27914
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "MI",
+      "records": 5443
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "MO",
+      "records": 8069
+    },
+    {
+      "work_month": "2025-08",
+      "JOB_TYPE": "RH",
+      "records": 25009
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "AH",
+      "records": 125386
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "DS",
+      "records": 28309
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "GC",
+      "records": 274
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "GI",
+      "records": 35852
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "GO",
+      "records": 32146
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "LC",
+      "records": 95
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "LD",
+      "records": 28788
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "MI",
+      "records": 4825
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "MO",
+      "records": 6958
+    },
+    {
+      "work_month": "2025-09",
+      "JOB_TYPE": "RH",
+      "records": 20806
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "AH",
+      "records": 116981
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "DS",
+      "records": 27163
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "GC",
+      "records": 117
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "GI",
+      "records": 31422
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "GO",
+      "records": 26945
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "LC",
+      "records": 68
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "LD",
+      "records": 29638
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "MI",
+      "records": 5021
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "MO",
+      "records": 7628
+    },
+    {
+      "work_month": "2025-10",
+      "JOB_TYPE": "RH",
+      "records": 22244
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "AH",
+      "records": 142561
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "DS",
+      "records": 25267
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "GC",
+      "records": 260
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "GI",
+      "records": 31378
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "GO",
+      "records": 27594
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "LC",
+      "records": 16
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "LD",
+      "records": 26223
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "MI",
+      "records": 5424
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "MO",
+      "records": 9788
+    },
+    {
+      "work_month": "2025-11",
+      "JOB_TYPE": "RH",
+      "records": 37866
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "AH",
+      "records": 156835
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "DS",
+      "records": 29079
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "GC",
+      "records": 159
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "GI",
+      "records": 33050
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "GO",
+      "records": 31353
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "LC",
+      "records": 41
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "LD",
+      "records": 30419
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "MI",
+      "records": 7512
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "MO",
+      "records": 10240
+    },
+    {
+      "work_month": "2025-12",
+      "JOB_TYPE": "RH",
+      "records": 58214
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "AH",
+      "records": 148658
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "DS",
+      "records": 27661
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "GC",
+      "records": 174
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "GI",
+      "records": 33526
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "GO",
+      "records": 26912
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "LC",
+      "records": 47
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "LD",
+      "records": 31669
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "MI",
+      "records": 7262
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "MO",
+      "records": 9996
+    },
+    {
+      "work_month": "2026-01",
+      "JOB_TYPE": "RH",
+      "records": 72823
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "AH",
+      "records": 131529
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "DS",
+      "records": 33915
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "GC",
+      "records": 295
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "GI",
+      "records": 28991
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "GO",
+      "records": 28150
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "LC",
+      "records": 40
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "LD",
+      "records": 27619
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "MI",
+      "records": 6005
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "MO",
+      "records": 9414
+    },
+    {
+      "work_month": "2026-02",
+      "JOB_TYPE": "RH",
+      "records": 42153
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "AH",
+      "records": 197344
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "DS",
+      "records": 37436
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "GC",
+      "records": 353
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "GI",
+      "records": 31485
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "GO",
+      "records": 34982
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "LC",
+      "records": 42
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "LD",
+      "records": 29740
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "MI",
+      "records": 7334
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "MO",
+      "records": 11349
+    },
+    {
+      "work_month": "2026-03",
+      "JOB_TYPE": "RH",
+      "records": 19310
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "AH",
+      "records": 171355
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "DS",
+      "records": 32721
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "GC",
+      "records": 150
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "GI",
+      "records": 32407
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "GO",
+      "records": 32861
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "LC",
+      "records": 18
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "LD",
+      "records": 33318
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "MI",
+      "records": 11085
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "MO",
+      "records": 13231
+    },
+    {
+      "work_month": "2026-04",
+      "JOB_TYPE": "RH",
+      "records": 21856
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "AH",
+      "records": 160868
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "DS",
+      "records": 37494
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "GC",
+      "records": 190
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "GI",
+      "records": 34377
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "GO",
+      "records": 33385
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "LC",
+      "records": 52
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "LD",
+      "records": 32949
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "MI",
+      "records": 8180
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "MO",
+      "records": 12032
+    },
+    {
+      "work_month": "2026-05",
+      "JOB_TYPE": "RH",
+      "records": 27535
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "AH",
+      "records": 158175
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "DS",
+      "records": 43883
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "GC",
+      "records": 210
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "GI",
+      "records": 36086
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "GO",
+      "records": 38887
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "LC",
+      "records": 47
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "LD",
+      "records": 36932
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "MI",
+      "records": 6170
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "MO",
+      "records": 8814
+    },
+    {
+      "work_month": "2026-06",
+      "JOB_TYPE": "RH",
+      "records": 15481
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "AH",
+      "records": 165454
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "DS",
+      "records": 45604
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "GC",
+      "records": 101
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "GI",
+      "records": 40466
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "GO",
+      "records": 33515
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "LC",
+      "records": 132
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "LD",
+      "records": 45781
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "MI",
+      "records": 7207
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "MO",
+      "records": 12360
+    },
+    {
+      "work_month": "2026-07",
+      "JOB_TYPE": "RH",
+      "records": 10919
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "AH",
+      "records": 146967
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "DS",
+      "records": 42726
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "GC",
+      "records": 90
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "GI",
+      "records": 38992
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "GO",
+      "records": 28308
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "LC",
+      "records": 150
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "LD",
+      "records": 50964
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "MI",
+      "records": 5848
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "MO",
+      "records": 7165
+    },
+    {
+      "work_month": "2026-08",
+      "JOB_TYPE": "RH",
+      "records": 14977
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "AH",
+      "records": 145151
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "DS",
+      "records": 42293
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "GC",
+      "records": 54
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "GI",
+      "records": 34696
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "GO",
+      "records": 30300
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "LC",
+      "records": 94
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "LD",
+      "records": 42545
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "MI",
+      "records": 4421
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "MO",
+      "records": 6507
+    },
+    {
+      "work_month": "2026-09",
+      "JOB_TYPE": "RH",
+      "records": 12146
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "AH",
+      "records": 5
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "DS",
+      "records": 24
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "GC",
+      "records": 3
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "GI",
+      "records": 5
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "GO",
+      "records": 11
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "LC",
+      "records": 8
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "LD",
+      "records": 42
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "MI",
+      "records": 8
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "MO",
+      "records": 39
+    },
+    {
+      "work_month": null,
+      "JOB_TYPE": "RH",
+      "records": 2
+    }
+  ]
+}

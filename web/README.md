@@ -108,6 +108,7 @@ bound · gap · `*`(최적 증명)는 그 목적함수 기준이다.
 ```
 
 - `seq_sc`, `seq_lc` 의 순서가 곧 predetermined sequence. SC 는 DS/LD, LC 는 GI/GO 만.
+- `params.rh_handle` (선택): 다른 bay 로 옮기는 rehandle 의 집기 + 놓기 합. 비우면 본 작업과 같음 (pick + drop). 실데이터 값 2.1 · 58 / 92 · rh_handle 118 · ρ 111 (2026-11-27 재추정)
 - `r_c` 는 LD·GO 에만. `rh_d` 는 rehandle 별 내려놓을 bay (없으면 같은 bay 안에서 옮김, 처리시간 ρ).
 - `a` 는 그 작업 트럭의 도착 시각 (모든 작업). 비우면 `default_ready`.
 

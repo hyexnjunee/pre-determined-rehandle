@@ -8,7 +8,7 @@ meta.timing 에 함께 저장해 정보 조건 S0 · S1 · S2 를 모두 이 세
 (S2 를 읽는 롤링 코드는 아직 — docs/experiment_mip_spec.html 2.4 ③).
 
     python3 web/experiments/make_record_sets.py all          # Mac (작업 레코드가 있는 곳)
-    단계별: load → load_btb → windows → select → build  (앞 단계 결과는 analysis/exp_sets_2026/ 에 남음)
+    단계별: load → load_btb → load_target → windows → select → build  (앞 단계 결과는 analysis/exp_sets_2026/ 에 남음)
 
 데이터는 한 벌 (2026-11-26 합침): 본 작업 + 그 리핸들 + 크레인을 쓸 수 없는 시간 BK.
   BK = 구간 안에서 그 크레인이 한 모형 밖 이동 — 본 작업에 안 붙은 AH · RH, BTB(MO · MI), 반대쪽 크레인의 본 작업 —
@@ -28,7 +28,10 @@ meta.timing 에 함께 저장해 정보 조건 S0 · S1 · S2 를 모두 이 세
 인스턴스 규칙 (docs/experiment_mip_spec.html 1절 · web/app/realdata.py 와 같은 틀)
   - 블록 하나 · 구간 [t0, t0+L) 에 크레인이 시작한 본 작업. SC = 홀수호기 DS · LD, LC = 짝수호기 GI · GO, s_start 순서 = 정해진 순서
   - 준비 a: AGV = 실제 도착 a_arrival, 트럭 = 요청 q_request (트럭 도착은 기록에 없음). 연결이 안 된 작업은 q → s 순으로 대신 (보고서에 개수)
-  - 리핸들: 개수 = rh_cnt, 내려놓는 bay = 연결된 AH 의 to_bay (rh_chain_match 인 것), 아니면 제자리
+  - BK 처리시간 = 실제 처리시간 − 직전 위치에서 출발 bay 까지 빈 이동 (기록에는 접근 이동이 들어 있고 모형은 따로 더하므로, 2026-11-27)
+  - 리핸들 (2026-11-27 고침): 원자료 AH_REASON 의 겨냥 컨테이너로 본 작업에 직접 붙인다 (load_target). 개수 = max(rh_cnt, 겨냥 AH 수) − 구간 시작 전에 끝낸 것,
+    내려놓는 bay = 그 AH 의 to_bay. 겨냥 AH 가 없으면 예전처럼 직전 연속 AH 사슬 (다른 작업을 겨냥한 AH 는 빼고), 그것도 없으면 제자리.
+    붙인 AH 는 누가 했든 BK 에서 뺀다 — 예전 규칙은 사슬 수가 안 맞는 리핸들을 BK 로도 넣어 겹쳐 셌다 (3시간판 109개, analysis/ah_free)
   - 크레인 시작 위치 · 준비 시각: 구간 시작 전 마지막 이동(본 작업 · AH · RH · BTB)의 도착 bay · 끝 시각 (CRANE_READY)
   - meta.actual: 같은 정의의 실제 대기 Σ(c − a) (모형 목적과 같은 기준) + Σ(c − q) (요청 → 서비스 종료, 논문 지표)
   - meta.timing[작업] = {q, a, r, a_known, s, c} — 구간 시작 기준 초 (음수 = 구간 전)
@@ -36,6 +39,7 @@ meta.timing 에 함께 저장해 정보 조건 S0 · S1 · S2 를 모두 이 세
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 import random
@@ -146,7 +150,7 @@ def load_btb(a):
     cols = ["JOB_TYPE", "MACH_NO", "WRK_START_DT", "COMP_DT", "FM_BLK", "FM_BAY", "TO_BLK", "TO_BAY"]
     try:
         import pyarrow.dataset as ds
-        tab = ds.dataset(ARMG, format="parquet").to_table(columns=cols, filter=ds.field("JOB_TYPE").isin(["MO", "MI"]))
+        tab = ds.dataset(sorted(glob.glob(os.path.join(ARMG, "*.parquet"))), format="parquet").to_table(columns=cols, filter=ds.field("JOB_TYPE").isin(["MO", "MI"]))
         df = tab.to_pandas()
     except ImportError:                                    # pyarrow 가 없으면 작업 레코드 때 쓴 리더 (numpy + zstd)
         sys.path.insert(0, os.path.join(REC, "scripts"))
@@ -162,6 +166,40 @@ def load_btb(a):
     df["block"] = np.where(df.job_type == "MO", df.from_blk, df.to_blk)      # 이 이동을 한 야드 블록
     df.to_pickle(os.path.join(CACHE, "btb.pkl"))
     print(f"load_btb: MO · MI {len(df):,} ({time.time() - t:.0f}s)")
+
+
+def load_target(a):
+    """AH 가 겨냥한 컨테이너 (AH_REASON 첫 칸) 와 적하 · 반출의 컨테이너 번호, 지시 후 기다리는 이적(RL · RH)의 생성 시각을
+    원자료에서 읽는다 (작업 레코드에는 없음). 메모리를 아끼려고 두 번에 나눠 필요한 행 · 열만 읽는다."""
+    os.makedirs(CACHE, exist_ok=True)
+    t = time.time()
+    import pyarrow.dataset as ds
+    data = ds.dataset(sorted(glob.glob(os.path.join(ARMG, "*.parquet"))), format="parquet")
+    lo, hi = pd.Timestamp(LOAD_FROM).value // 10**9, pd.Timestamp(LOAD_TO).value // 10**9
+
+    def read(cols, flt):
+        df = data.to_table(columns=cols, filter=flt).to_pandas()
+        df["crane"] = pd.to_numeric(df.MACH_NO, errors="coerce")
+        df["start"] = ts(df.WRK_START_DT.astype(str).str[:19])
+        return df[(df.start >= lo) & (df.start < hi) & df.crane.notna()]
+
+    df = read(["JOB_TYPE", "MACH_NO", "CONT_NO", "WRK_START_DT", "AH_REASON"], ds.field("JOB_TYPE").isin(["AH", "LD", "GO"]))
+    df["target"] = df.AH_REASON.fillna("").astype(str).str.split("^").str[0]
+    ah = df[(df.JOB_TYPE == "AH") & (df.target != "")][["crane", "start", "target"]].drop_duplicates(["crane", "start"])
+    mn = df[df.JOB_TYPE != "AH"].rename(columns={"CONT_NO": "cont"})[["crane", "start", "cont"]].drop_duplicates(["crane", "start"])
+    del df
+    # 지시가 먼저 내려오고 기다렸다 하는 블록 안 이적: RL (육측 → 해측 재배치) 과 RH (야드 계획 재조작). 생성 시각 = 시작 가능 시각
+    fx = read(["JOB_TYPE", "MACH_NO", "WRK_START_DT", "AH_TYPE", "JOBID"],
+              (ds.field("JOB_TYPE") == "RH") | ((ds.field("JOB_TYPE") == "AH") & (ds.field("AH_TYPE") == "RL")))
+    fx["flex_kind"] = fx.JOB_TYPE.where(fx.JOB_TYPE == "RH", "RL")
+    # JOBID = 컨테이너 + POINT + 작업 생성 시각 14자리 + '-' + 시작 HHMMSS
+    c14 = fx.JOBID.fillna("").astype(str).str.extract(r"(\d{14})-")[0]
+    cd = pd.to_datetime(c14, format="%Y%m%d%H%M%S", errors="coerce")
+    fx["created"] = (cd.astype("int64") // 10**9).where(cd.notna()).astype("float64")
+    fx = fx[["crane", "start", "flex_kind", "created"]].drop_duplicates(["crane", "start"])
+    pd.to_pickle({"ah": ah, "main": mn, "flex": fx}, os.path.join(CACHE, "ah_target.pkl"))
+    print(f"load_target: 겨냥 있는 AH {len(ah):,} · 적하 · 반출 {len(mn):,} · 지시 후 기다리는 이적 RL {int((fx.flex_kind == 'RL').sum()):,} · "
+          f"RH {int((fx.flex_kind == 'RH').sum()):,} ({time.time() - t:.0f}s)")
 
 
 def cached():
@@ -307,6 +345,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
     bk_n = [0]
     consumed = set()                                       # 모형의 리핸들로 쓴 AH (BK 에서 뺌)
     bk_meta = {}
+    bk_flex = {}
     T0 = float(sel["t0"])
     t0 = T0 if L == 3 else T0 - H
     t1 = t0 + L * H
@@ -314,6 +353,16 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
     report = Counter()
     seqs, timing, actual, init, ready, cranes = {"SC": [], "LC": []}, {}, [], {}, {}, {}
     window_rids = set()
+    # 겨냥 컨테이너로 붙는 AH: 구간 안 적하 · 반출마다, 그 작업 시작 전 6시간 안에 그 컨테이너를 겨냥한 AH (누가 했든)
+    by_target = {}
+    has_target = "target" in r_blk.columns and "cont" in m_blk.columns
+    if has_target:
+        ahs = r_blk[(r_blk.job_type == "AH") & r_blk.target.notna()]
+        for j in m_blk[m_blk.job_type.isin(["LD", "GO"]) & (m_blk.s_start >= t0) & (m_blk.s_start < t1) & m_blk.cont.notna()].itertuples():
+            ch = ahs[(ahs.target == j.cont) & (ahs.start < j.s_start) & (ahs.start >= j.s_start - 6 * H)].sort_values("start")
+            if len(ch):
+                by_target[int(j.rid)] = ch
+                consumed.update(int(x) for x in ch.rid)
     for side, types in (("SC", ("DS", "LD")), ("LC", ("GI", "GO"))):
         odd = 1 if side == "SC" else 0
         mine = m_blk[(m_blk.crane % 2 == odd)]
@@ -332,11 +381,23 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
             rc, rh_d = 0, None
             if typ in ("LD", "GO"):
                 rc = int(j.rh_cnt) if pd.notna(j.rh_cnt) else 0
-                if rc:
+                tg = by_target.get(int(j.rid))
+                if tg is not None:                       # 겨냥 AH 로 직접 (개수가 기록보다 많으면 실제 한 만큼)
+                    report["rh_target_same" if len(tg) == rc else ("rh_target_more" if len(tg) > rc else "rh_target_less")] += 1
+                    early = int((tg.start < t0).sum())           # 구간 시작 전에 이미 끝낸 리핸들은 다시 하지 않는다
+                    report["rh_before_window"] += early
+                    rc = max(rc, len(tg)) - early
+                    report[("ld_rh" if typ == "LD" else "go_rh")] += rc
+                    to = [int(x) if pd.notna(x) and 1 <= x <= n_bay else bay for x in tg.to_bay[tg.start >= t0]]
+                    d = (to[-rc:] if len(to) >= rc else [bay] * (rc - len(to)) + to) if rc else []
+                    rh_d = None if all(v == bay for v in d) else d
+                elif rc:
                     report[("ld_rh" if typ == "LD" else "go_rh")] += rc
                     # 내려놓는 bay: 바로 앞 연속 AH 사슬. 개수가 맞으면 그대로, 사슬이 더 길면 본 작업에 가까운 rc 개,
                     # 더 짧으면 모자란 위쪽은 제자리 (사슬에 없는 것은 다른 크레인이 했거나 기록이 끊긴 것)
                     ch = r_blk[(r_blk.parent_rid == j.rid) & (r_blk.job_type == "AH")].sort_values("chain_pos")
+                    if has_target:                       # 다른 작업을 겨냥한 AH 는 이 작업의 리핸들이 아님
+                        ch = ch[ch.target.isna() & ~ch.rid.isin(consumed)]
                     if len(ch):
                         to = [int(x) if pd.notna(x) and 1 <= x <= n_bay else bay for x in ch.to_bay]
                         d = to[-rc:] if len(to) >= rc else [bay] * (rc - len(to)) + to
@@ -376,7 +437,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
         crn = set(int(c) for c in jobs.crane) or set(int(c) for c in mine.crane.unique()[:1])
         if with_bk:
             # 크레인을 쓸 수 없는 시간 BK: 이 크레인이 구간 안에서 한 모형 밖 이동 (실제 시각 · 처리시간 그대로)
-            def add_bk(start, end, o, d, src):
+            def add_bk(start, end, o, d, src, kind=None, created=None):
                 if not (0 <= o <= n_bay + 1 and 0 <= d <= n_bay + 1):
                     report["bk_skipped_bay"] += 1
                     return
@@ -386,6 +447,9 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
                 items.append((float(start), len(items), Job(jid, "BK", int(o), to=int(d), p=round(dur, 1),
                                                             a=round(float(start) - t0, 1))))
                 bk_meta[jid] = src
+                if isinstance(kind, str):      # 지시가 먼저 내려온 이적 (RL · RH): 결정 작업 후보 — 생성 시각 · 실제 끝
+                    bk_flex[jid] = {"kind": kind, "rel": round(float(created) - t0, 1) if pd.notna(created) else None,
+                                    "end": round(float(end) - t0, 1) if pd.notna(end) else None}
                 report[f"bk_{src}_{side}"] += 1
                 report[f"bk_time_{side}"] += dur
             win_r = r_blk[r_blk.crane.isin(crn) & (r_blk.start >= t0) & (r_blk.start < t1)]
@@ -394,7 +458,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
                     continue
                 o = int(x.from_bay) if pd.notna(x.from_bay) else -1
                 d = int(x.to_bay) if pd.notna(x.to_bay) and 1 <= x.to_bay <= n_bay else o
-                add_bk(x.start, x.end, o, d, str(x.job_type))
+                add_bk(x.start, x.end, o, d, str(x.job_type), getattr(x, "flex_kind", None), getattr(x, "created", None))
             win_b = btb_blk[btb_blk.crane.isin(crn) & (btb_blk.start >= t0) & (btb_blk.start < t1)]
             for x in win_b.itertuples():
                 tp_mo = 0 if str(x.to_blk).endswith("W") else n_bay + 1
@@ -457,6 +521,22 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
     MAIN = ("DS", "LD", "GI", "GO")
     wid, code = sel["wid"], sel["group"]
     start = tstr(t0)
+    # BK 처리시간에서 접근 이동을 뺀다 (2026-11-27): 기록의 시작 시각은 크레인이 움직이기 시작한 때라 처리시간에 출발 bay 까지의
+    # 빈 이동이 들어 있는데, 모형은 빈 이동을 따로 더한다 → 실제 순서의 직전 위치에서 오는 시간만큼 빼서 겹쳐 세지 않게 한다
+    if with_bk:
+        for side in ("SC", "LC"):
+            pos = init.get(side)
+            for jb in seqs[side]:
+                if jb.type == "BK":
+                    if pos is not None:
+                        # 바닥값: 자기 이동시간 + 30초 (처리시간이 이동시간보다 짧으면 디코더 · 검사가 쓰는 삼각부등식이 깨짐)
+                        adj = max(p["t_hat"] * abs(jb.to - jb.bay) + 30.0, jb.p - p["t_hat"] * abs(jb.bay - pos))
+                        report[f"bk_approach_cut_{side}"] += jb.p - adj
+                        report[f"bk_time_{side}"] -= jb.p - adj
+                        jb.p = round(adj, 1)
+                    pos = jb.to
+                else:
+                    pos = {"DS": jb.bay, "GI": jb.bay, "LD": 0, "GO": n_bay + 1}[jb.type]
     meta = {
         "source": "job_records", "set": "exp2026", "wid": wid, "group": code, "group_name": f"{code} {sel['group_name']}",
         "period": sel["period"], "block": sel["block"], "cranes": cranes, "day": start[:10],
@@ -483,7 +563,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
         "report": dict(report),
     }
     if with_bk:
-        meta["bk"] = {"sources": bk_meta,
+        meta["bk"] = {"sources": bk_meta, "flex": bk_flex,
                       "share": {sd: round(report.get(f"bk_time_{sd}", 0.0) / (L * H), 3) for sd in ("SC", "LC")},
                       "note": "BK = 크레인을 쓸 수 없는 시간. 출처 AH · RH (본 작업에 안 붙은 리핸들 · 사전 작업 · 정리), "
                               "MO · MI (BTB 블록 간 이적), main (반대쪽 크레인 몫 본 작업). 실제 시작 이후 · 실제 처리시간 · 정해진 순서의 실제 자리. "
@@ -508,6 +588,16 @@ def build(a):
     from app.schema import validate
     m, r, nbay = cached()
     btb = pd.read_pickle(os.path.join(CACHE, "btb.pkl"))
+    tp = os.path.join(CACHE, "ah_target.pkl")
+    if os.path.exists(tp) and not getattr(a, "no_target", False):
+        tg = pd.read_pickle(tp)
+        r = r.merge(tg["ah"], on=["crane", "start"], how="left")
+        if "flex" in tg:
+            r = r.merge(tg["flex"], on=["crane", "start"], how="left")
+        m = m.merge(tg["main"].rename(columns={"start": "s_start"}), on=["crane", "s_start"], how="left")
+        print(f"build: 겨냥 컨테이너로 리핸들 연결 (AH {int(r.target.notna().sum()):,} · 본 작업 컨테이너 {int(m.cont.notna().sum()):,})")
+    else:
+        print("build: 겨냥 컨테이너 없음 → 예전 규칙 (직전 연속 AH)")
     s = pd.read_csv(os.path.join(WORK, "selected.csv"))
     order = [g for g, *_ in GROUPS]
     summ = []
@@ -551,10 +641,11 @@ def build(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["load", "load_btb", "windows", "select", "build", "all"])
+    ap.add_argument("step", choices=["load", "load_btb", "load_target", "windows", "select", "build", "all"])
+    ap.add_argument("--no-target", action="store_true", help="build: 리핸들을 예전 규칙(직전 연속 AH)으로 연결")
     a = ap.parse_args()
     os.makedirs(WORK, exist_ok=True)
-    steps = ["load", "load_btb", "windows", "select", "build"] if a.step == "all" else [a.step]
+    steps = ["load", "load_btb", "load_target", "windows", "select", "build"] if a.step == "all" else [a.step]
     for st in steps:
         globals()[st](a)
 
