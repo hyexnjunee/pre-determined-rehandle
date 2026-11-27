@@ -1,4 +1,4 @@
-// 논문 표: 실험 고르기 → 모델 · 지표 → 표 (CSV · LaTeX · Markdown)
+// 논문 표: 실험 고르기 → 모델 · 지표 → 한눈에(실험마다 점 하나) → 표 (CSV · LaTeX · Markdown)
 import {$, $$, api, esc, fmt, stamp, pct, rkeyLabel, store, copyText, download} from './core.js';
 
 const T = {rows: [], methods: [], cols: null, pick: [], q: '', metrics: null, sort: 'n', rowlabel: 'instance', summary: true, exports: {}};
@@ -37,7 +37,9 @@ export async function renderPaper(p) {
         <label class="lbl" style="margin:0 0 0 10px" for="prl">행 이름</label><select id="prl" style="width:auto">
           <option value="instance">인스턴스 이름</option><option value="run">실험 이름</option><option value="both">인스턴스 (실험)</option></select>
         <label class="chk" style="margin-left:10px"><input type="checkbox" id="psum"${T.summary ? ' checked' : ''}> 평균 행</label></div></div></section>
-    <section class="panel"><div class="panel-h"><h2><span class="numh">3</span> 표</h2>
+    <section class="panel"><div class="panel-h concl"><div><h2><span class="numh">3</span> <span id="strip-title">한눈에</span></h2><div class="concl-sub" id="strip-sub"></div></div></div>
+      <div class="panel-b" id="strip"></div></section>
+    <section class="panel"><div class="panel-h"><h2><span class="numh">4</span> 표</h2>
       <div class="acts"><button class="btn sm" id="x-csv">CSV 받기</button><button class="btn sm" id="x-tex">LaTeX 복사</button><button class="btn sm" id="x-md">Markdown 복사</button><span class="muted small" id="x-msg"></span></div></div>
       <div class="panel-b"><div class="tblwrap"><table class="paper" id="ptbl"></table></div>
         <details class="fold" style="margin-top:14px"><summary>LaTeX 원본 (booktabs)</summary><pre class="log" id="ptex" style="margin-top:8px;max-height:320px"></pre></details></div></section>`;
@@ -147,8 +149,47 @@ function summaryRow(rows, methods, metrics) {
     out[m.key][k] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null; }); });
   return out;
 }
+// 한눈에: 고른 실험마다 점 하나 (비교군 대비 Σ 트럭 대기 감소율), 굵은 선 = 평균. 아래 표 = 평균 · 중앙값 · 범위 · 승 무 패
+function drawStrip(rows, methods) {
+  const box = $('#strip', page), title = $('#strip-title', page), sub = $('#strip-sub', page);
+  const cols = methods.filter(m => m.key.split('@')[0] !== 'baseline').map(m => ({m, pts: rows.map(r => ({r, v: cellValue(r, m.key, 'impr_tw')})).filter(p => typeof p.v === 'number')})).filter(c => c.pts.length);
+  title.textContent = '한눈에'; sub.textContent = '';
+  if (!cols.length) { box.innerHTML = `<div class="empty">${rows.length ? '비교군과 다른 모델이 같이 들어 있는 실험을 고르면, 실험마다 점 하나로 개선율 분포가 나옵니다.' : '1 에서 실험을 고르세요.'}</div>`; return; }
+  const st = cols.map(c => { const v = c.pts.map(p => p.v).sort((a, b) => a - b), n = v.length;
+    return {c, n, mean: v.reduce((a, b) => a + b, 0) / n, med: n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2, min: v[0], max: v[n - 1],
+      win: v.filter(x => x > 0.05).length, tie: v.filter(x => Math.abs(x) <= 0.05).length, lose: v.filter(x => x < -0.05).length}; });
+  const top = st.slice().sort((a, b) => b.mean - a.mean)[0], nRun = new Set(cols.flatMap(c => c.pts.map(p => p.r.run_id))).size;
+  title.textContent = top.mean > 0.05 ? `평균으로 가장 많이 줄인 모델은 ${top.c.m.label} — Σ 트럭 대기 평균 ${top.mean.toFixed(1)}% 감소` : '평균으로 비교군보다 Σ 트럭 대기를 줄인 모델이 없다';
+  sub.textContent = `실험 ${nRun}개 · ${top.c.m.label}: ${top.win}승 ${top.tie}무 ${top.lose}패 (비교군 대비)` + (nRun < 5 ? ' · 실험이 적어 분포로 읽기는 이릅니다' : '');
+  const all = cols.flatMap(c => c.pts.map(p => p.v)), lo0 = Math.min(0, ...all), hi0 = Math.max(0, ...all), span = Math.max(1, hi0 - lo0);
+  const raw = span / 5, mag = Math.pow(10, Math.floor(Math.log10(raw))), k = raw / mag, step = (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * mag;
+  const lo = Math.floor(lo0 / step) * step, hi = Math.ceil(hi0 / step) * step || step;
+  const cw = Math.max(150, Math.min(190, 900 / cols.length)), padL = 50, padT = 14, H = 230, W = padL + cw * cols.length + 12, padB = 62;
+  const Y = v => padT + H - H * (v - lo) / (hi - lo);
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${padL}" y1="${Y(v)}" x2="${W - 8}" y2="${Y(v)}" stroke="${Math.abs(v) < 1e-9 ? '#8c99a8' : '#e7ebef'}"/><text x="${padL - 7}" y="${Y(v) + 4}" text-anchor="end" class="ax">${v > 0 ? '−' : v < 0 ? '+' : ''}${Math.abs(v).toFixed(step < 1 ? 1 : 0)}%</text>`;
+  st.forEach((s, i) => {
+    const cx = padL + cw * (i + .5);
+    s.c.pts.forEach((p, j) => { const jit = ((j * 7919) % 17 / 16 - .5) * Math.min(46, cw * .5);
+      g += `<circle cx="${(cx + jit).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4.5" fill="var(--ink-3)" fill-opacity=".6" stroke="#fff" stroke-width="1"><title>${esc(rowLabel(p.r))} · ${p.v > 0 ? '−' : p.v < 0 ? '+' : ''}${Math.abs(p.v).toFixed(1)}%</title></circle>`; });
+    g += `<line x1="${cx - cw * .32}" x2="${cx + cw * .32}" y1="${Y(s.mean)}" y2="${Y(s.mean)}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+      <text x="${cx}" y="${Y(s.mean) - 7}" text-anchor="middle" class="mean" paint-order="stroke" stroke="#fff" stroke-width="3">${s.mean > 0 ? '−' : s.mean < 0 ? '+' : ''}${Math.abs(s.mean).toFixed(1)}%</text>`;
+    const parts = s.c.m.label.split(' · '), vr = /^(BK 포함|본 작업만)$/.test(parts[parts.length - 1]) ? parts.pop() : '';
+    const lines = parts.length > 2 ? [parts[0], parts.slice(1).join(' · ')] : parts, nch = Math.floor(cw / 10.5);
+    const cut = t => t.length > nch ? t.slice(0, nch - 1) + '…' : t;
+    g += lines.map((t, k) => `<text x="${cx}" y="${padT + H + 20 + 15 * k}" text-anchor="middle" class="lab">${esc(cut(t))}<title>${esc(s.c.m.label)}</title></text>`).join('')
+      + (vr ? `<text x="${cx}" y="${padT + H + 20 + 15 * lines.length}" text-anchor="middle" class="ax">${esc(vr)}</text>` : '');
+  });
+  const sg = v => (v > 0 ? '−' : v < 0 ? '+' : '') + Math.abs(v).toFixed(1) + '%';
+  box.innerHTML = `<div class="strip-wrap"><svg width="${W}" height="${padT + H + padB}" viewBox="0 0 ${W} ${padT + H + padB}" role="img" aria-label="모델별 Σ 트럭 대기 감소율 분포">${g}</svg></div>
+    <div class="hint" style="margin:2px 0 14px">점 하나 = 실험 하나의 비교군 대비 Σ 트럭 대기 변화 (− 는 줄어듦, 위로 갈수록 많이 줄임) · 굵은 선 = 평균. 점에 마우스를 올리면 실험 이름이 나옵니다.</div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>모델</th><th class="num">실험 수</th><th class="num">평균</th><th class="num">중앙값</th><th class="num">가장 못한 실험</th><th class="num">가장 잘한 실험</th><th class="num">승 · 무 · 패</th></tr></thead>
+    <tbody>${st.map(s => `<tr><td class="name">${esc(s.c.m.label)}</td><td class="num">${s.n}</td><td class="num"><b class="${s.mean > 0.05 ? 'good' : s.mean < -0.05 ? 'bad' : ''}">${sg(s.mean)}</b></td><td class="num">${sg(s.med)}</td>
+      <td class="num">${sg(s.min)}</td><td class="num">${sg(s.max)}</td><td class="num">${s.win} · ${s.tie} · ${s.lose}</td></tr>`).join('')}</tbody></table></div>`;
+}
 function drawTable() {
   const methods = T.methods.filter(m => T.cols.has(m.key)), metrics = Object.keys(METRIC_DEFS).filter(k => T.metrics.has(k)), rows = tableRows(), t = $('#ptbl', page);
+  drawStrip(rows, methods);
   if (!rows.length || !methods.length || !metrics.length) {
     t.innerHTML = `<tbody><tr><td class="muted" style="padding:18px">${!T.rows.length ? '저장된 실행 결과가 없습니다.' : !rows.length ? '1 에서 표에 넣을 실험을 고르세요.' : !methods.length ? '2 에서 모델을 하나 이상 고르세요.' : '2 에서 지표를 하나 이상 고르세요.'}</td></tr></tbody>`;
     T.exports = {}; $('#ptex', page).textContent = ''; return;

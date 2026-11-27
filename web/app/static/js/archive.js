@@ -70,7 +70,7 @@ export async function renderRunDetail(page, runId) {
         <button class="btn y" id="b-inst">이 인스턴스로 다시 실행</button></div></div>
     <div id="res"></div>`;
   const {figures} = await api(`/api/runs/${runId}/figures`);
-  mountResults($('#res', page), {results: rs, logs: {}, figures: {}, figureCounts: figures, runId,
+  mountResults($('#res', page), {instance: run.instance, results: rs, logs: {}, figures: {}, figureCounts: figures, runId,
     actual: ((run.instance || {}).meta || {}).actual, objectiveLabel: '목적함수: ' + (OBJ_LABEL[run.objective] || run.objective || '')});
   $('#b-inst', page).onclick = () => { setInstance(run.instance, `결과 '${run.label}' 의 인스턴스`); go('#/run/1'); };
   $('#b-ren', page).onclick = async () => {

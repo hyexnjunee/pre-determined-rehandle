@@ -97,7 +97,7 @@ function renderParts(resultsToo, chunk) {
   if (c) c.onclick = async () => { if (!confirm('실행을 취소할까요? 지금까지 끝난 모델의 결과는 남습니다.')) return; c.disabled = true; await post(`/api/jobs/${r.id}/cancel`, {}); };
   if (resultsToo) {
     const inst = r.instance || {};
-    mountResults($('#run-res', host), {results: r.results, logs: r.logs, figures: r.figures, runId: r.saved ? r.id : null,
+    mountResults($('#run-res', host), {instance: inst, results: r.results, logs: r.logs, figures: r.figures, runId: r.saved ? r.id : null,
       actual: (inst.meta || {}).actual, objectiveLabel: '목적함수: ' + (OBJ_LABEL[r.objective] || r.objective || ''),
       emptyHTML: '<div class="panel"><div class="empty">첫 모델이 끝나면 여기에 결과가 나옵니다.</div></div>'});
   }

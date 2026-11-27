@@ -1,13 +1,14 @@
-// 결과 화면 (실행 ③ 단계와 결과 보관함이 같이 씀): 핵심 숫자 → 탭(비교표 · 개선 자세히 · Gantt · 노트북 그림 · 상세 · 로그)
+// 결과 화면 (실행 ③ 단계와 결과 보관함이 같이 씀): 결론 한 줄 + 핵심 숫자 → 탭(비교표 · 개선 자세히 · 재생 · Gantt · 노트북 그림 · 상세 · 로그)
 import {$, $$, api, esc, fmt, pct, sgnPct, clsPct, statusPill, typeChip, M, BASE, VAR, LBL, bkGroups, bkInterleave,
         BK_LABEL, BK_NOTE, CRANE_COLOR, methodInfo} from './core.js';
 import {ganttStack, preDone} from './charts.js';
+import {replayHTML, bindReplay, waitBarsHTML, metricTableHTML} from './replay.js';
 
 const ROLL_PAIR = {rolling_coop: 'coop', rolling_coop_swap: 'coop_swap', rolling_baseline: 'baseline', rolling_rule_ls: 'rule_ls', rolling_rule_ls_swap: 'rule_ls_swap'};
 const ROLL_COOP = ['rolling_coop', 'rolling_coop_swap', 'rolling_rule_ls', 'rolling_rule_ls_swap'];
 const IS_BASE = k => k === 'baseline' || k === 'rolling_baseline';
-const TABS = [['cmp', '비교표'], ['gain', '개선 자세히'], ['gantt', 'Gantt'], ['fig', '노트북 그림'], ['det', '상세 · 로그']];
-const UI = {tab: 'cmp', det: 0, fig: 0, figCmp: false, figL: null, figR: null};
+const TABS = [['cmp', '비교표'], ['gain', '개선 자세히'], ['play', '재생'], ['gantt', 'Gantt'], ['fig', '노트북 그림'], ['det', '상세 · 로그']];
+const UI = {tab: 'cmp', det: 0, fig: 0, figCmp: false, figL: null, figR: null, mv: null};
 
 // 같은 모드 안에서 이 모델의 비교 기준: 정적 → 비교군, 롤링 → 롤링 비교군 (없으면 협업 없음, 그것도 없으면 정적 비교군)
 function refOf(r, rs) {
@@ -18,6 +19,43 @@ function refOf(r, rs) {
     if (ROLL_COOP.includes(k) && find('rolling_nohelp')) return {r: find('rolling_nohelp'), name: '롤링 협업 없음 대비'};
   }
   return find('baseline') ? {r: find('baseline'), name: '비교군 대비'} : null;
+}
+
+// ---------------------------------------------------------------- 결론 한 줄 · 읽을 때 알아둘 것
+function conclusion(rs) {
+  const groups = bkGroups(rs), best = g => { let b = null;
+    g.rs.forEach(r => { if (r.makespan == null) return; const ref = refOf(r, g.rs); if (!ref) return;
+      const d = pct(M(ref.r).truck_wait_sum, M(r).truck_wait_sum); if (d != null && (!b || d > b.d)) b = {r, ref, d}; });
+    return b; };
+  const g0 = groups[0], b = g0 && best(g0);
+  if (!b) { const any = rs.find(r => r.makespan != null);
+    return {title: '핵심 숫자', sub: any ? '비교군과 다른 모델을 같이 돌리면 여기에 결론이 한 줄로 나옵니다.' : ''}; }
+  const mode = g0.v ? ` · ${g0.label} 기준` : '';
+  if (b.d <= 0.05) return {title: '비교 기준보다 Σ 트럭 대기를 줄인 모델이 없다', sub: `가장 나은 ${LBL(b.r)} 도 ${b.ref.name} ${sgnPct(b.d)}${mode}`};
+  let other = '';
+  if (groups[1]) { const r2 = groups[1].rs.find(x => BASE(x) === BASE(b.r) && x.makespan != null), ref2 = r2 && refOf(r2, groups[1].rs);
+    const d2 = ref2 ? pct(M(ref2.r).truck_wait_sum, M(r2).truck_wait_sum) : null;
+    if (d2 != null) other = ` · ${groups[1].label} 으로는 ${sgnPct(d2)}`; }
+  return {title: `가장 많이 줄인 모델은 ${LBL(b.r)} — Σ 트럭 대기 ${b.d.toFixed(1)}% 감소`,
+    sub: `${b.ref.name} ${fmt(M(b.ref.r).truck_wait_sum)} → ${fmt(M(b.r).truck_wait_sum)} s${mode}${other}`};
+}
+function caveatsHTML(rs, act) {
+  const hard = [], soft = [];
+  rs.forEach(r => {
+    const m = M(r), st = String(r.status || '').toUpperCase();
+    if (r.makespan == null) hard.push(`${r.label}: 풀지 못함 (${r.status || '상태 없음'}). 이 모델은 비교에서 빠져 있습니다.`);
+    else if (!m.rolling && r.mip_gap != null && r.mip_gap > 1e-6) hard.push(`${r.label}: 시간 제한 안에 최적을 증명하지 못했습니다 (gap ${(r.mip_gap * 100).toFixed(2)}%). 더 좋은 해가 있을 수 있습니다.`);
+    else if (st.includes('TIME')) hard.push(`${r.label}: 시간 제한에 걸려 그때까지 찾은 해입니다.`);
+    const fb = [m.fallback_plans && `대체 계획 ${m.fallback_plans}번`, m.truncated_replans && `범위가 잘린 재계획 ${m.truncated_replans}번`, m.fast_replans && `빠른 재계획 ${m.fast_replans}번`].filter(Boolean);
+    if (fb.length) hard.push(`${r.label}: ${fb.join(' · ')} — 재계획 일부가 평소와 다르게 돌았습니다.`);
+  });
+  if (rs.some(r => M(r).rolling || /HEURISTIC/i.test(String(r.status)))) soft.push('휴리스틱 · 롤링 결과는 최적이 증명된 값이 아닙니다. MIP 와 차이는 비교표의 MIP 대비에서 봅니다.');
+  if (rs.some(r => VAR(r) === 'main')) soft.push('본 작업만 = 같은 인스턴스에서 BK(크레인을 쓸 수 없는 시간)를 뺀 가상 시뮬레이션입니다. 실제 운영과 견줄 때는 BK 포함을 봅니다.');
+  if (act && act.truck_wait_sum != null) soft.push('실제 기록에는 모형에 없는 작업도 섞여 있어, 실제 기록 대비는 재현 정도를 보는 참고용입니다.');
+  soft.push('비교 기준은 같은 모드 안에서 정합니다: 정적 모델은 비교군, 롤링 모델은 롤링 비교군(없으면 롤링 · 협업 없음, 그것도 없으면 비교군).');
+  const li = (a, c) => a.map(t => `<li class="${c}">${esc(t)}</li>`).join('');
+  return `<details class="fold caveat"${hard.length ? ' open' : ''}><summary>읽을 때 알아둘 것 <span class="note">${hard.length ? `확인할 것 ${hard.length}가지 포함 ` : ''}${hard.length + soft.length}가지</span></summary>
+    <ul>${li(hard, 'hard')}${li(soft, '')}</ul></details>`;
 }
 
 // ---------------------------------------------------------------- 핵심 숫자
@@ -169,7 +207,9 @@ function rollingCards(r, rs) {
     ${infoBox}
     <div class="box"><div class="k">재계획 · 실행 보정</div><div class="v" style="font-size:15px;margin-top:6px">${m.replans ?? '–'}번 · ${fmt(m.inner_time)} s</div>
       <div class="sub">${inner ? esc(inner) + ' · ' : ''}간섭으로 늦춘 작업 ${m.delayed_in_execution ?? 0}개${m.freeze_tasks ? ` · 동결 ${m.frozen_tasks ?? 0}개` : ''}</div></div>
-  </div>`;
+  </div>${ts.length ? `<details class="fold" style="margin-top:10px"><summary>작업 투입 · 재계획 기록 <span class="note">${ts.length}번</span></summary>
+    <div class="scroll" style="max-height:260px;margin-top:8px"><table class="tbl"><thead><tr><th class="num">#</th><th class="num">시각 (s)</th><th class="num">분</th><th class="num">새로 들어온 작업</th><th class="num">앞 투입과 간격 (s)</th></tr></thead>
+    <tbody>${ts.map((t, i) => `<tr><td class="num">${i + 1}</td><td class="num">${fmt(t)}</td><td class="num">${(t / 60).toFixed(1)}</td><td class="num">${added[i] ?? '–'}</td><td class="num">${i ? fmt(t - ts[i - 1]) : '–'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 }
 function gainGroupHTML(rs) {
   const others = rs.filter(r => !IS_BASE(BASE(r)) && r.makespan != null);
@@ -264,8 +304,15 @@ export function mountResults(host, ctx) {
   const act = ctx.actual;
   const nFig = rs.filter(r => figureSources(r, ctx).length).length;
   const tabBody = {
-    cmp: () => bkPairHTML(rs, act) + `<div class="sect"><div class="sect-h">모든 지표</div>${compareTableHTML(rs, act)}</div>`,
+    cmp: () => { const groups = bkGroups(rs), g = groups.find(x => x.v === UI.mv) || groups[0];
+      const seg = groups.length > 1 ? `<div class="seg sm" role="tablist">${groups.map(x => `<button data-mv="${esc(x.v)}" class="${x === g ? 'on' : ''}">${esc(x.label)}</button>`).join('')}</div>` : '';
+      const wb = waitBarsHTML(g.rs);
+      return `<div class="sect"><div class="sect-h">지표별 비교 ${seg}<span class="note">${esc(BK_NOTE[g.v] || '같은 인스턴스를 모델별로')}</span></div>${metricTableHTML(g.rs, act)}</div>
+        ${wb ? `<div class="sect"><div class="sect-h">Σ 트럭 대기가 어느 작업에서 생겼나 <span class="note">${esc(g.label)}</span></div>${wb}</div>` : ''}
+        ${bkPairHTML(rs, act)}
+        <details class="fold"><summary>솔버 지표까지 한 표로 <span class="note">목적값 · bound · gap · 변수 · 제약 · MIP 대비</span></summary><div style="margin-top:10px">${compareTableHTML(rs, act)}</div></details>`; },
     gain: () => gainHTML(rs),
+    play: () => replayHTML(rs),
     gantt: () => ganttStack(bkInterleave(rs)),
     fig: () => figuresHTML(rs, ctx),
     det: () => { const i = Math.min(UI.det, rs.length - 1);
@@ -273,14 +320,18 @@ export function mountResults(host, ctx) {
         <div>${detailHTML(rs[i], ctx)}</div></div>`; },
   };
   const scrollY = window.scrollY;
-  host.innerHTML = `<div class="panel"><div class="panel-h"><h2>핵심 숫자</h2><span class="note">${esc(ctx.objectiveLabel || '')}</span></div>
-      <div class="tblwrap">${headlineHTML(rs, act)}</div></div>
+  const con = conclusion(rs);
+  host.innerHTML = `<div class="panel"><div class="panel-h concl"><div><h2>${esc(con.title)}</h2>${con.sub ? `<div class="concl-sub">${esc(con.sub)}</div>` : ''}</div>
+        <span class="note">${esc(ctx.objectiveLabel || '')}</span></div>
+      <div class="tblwrap">${headlineHTML(rs, act)}</div>${caveatsHTML(rs, act)}</div>
     <div class="rtabs"><div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-rtab="${k}" class="${UI.tab === k ? 'on' : ''}" aria-selected="${UI.tab === k}">${t}${k === 'fig' && nFig ? `<span class="cnt">${nFig}</span>` : ''}</button>`).join('')}</div>
       <div class="rtab">${tabBody[UI.tab]()}</div></div>`;
   window.scrollTo(0, scrollY);
   const again = () => mountResults(host, ctx);
   $$('[data-rtab]', host).forEach(b => b.onclick = () => { UI.tab = b.dataset.rtab; again(); });
   $$('[data-det]', host).forEach(b => b.onclick = () => { UI.det = +b.dataset.det; again(); });
+  $$('[data-mv]', host).forEach(b => b.onclick = () => { UI.mv = b.dataset.mv; again(); });
+  if (UI.tab === 'play') bindReplay(host, rs, ctx.instance, again);
   $$('[data-fig]', host).forEach(b => b.onclick = () => { UI.fig = +b.dataset.fig; again(); });
   $$('[data-figcmp]', host).forEach(b => b.onclick = () => { UI.figCmp = !UI.figCmp; again(); });
   $$('[data-figside]', host).forEach(s => s.onchange = () => { UI[s.dataset.figside === 'L' ? 'figL' : 'figR'] = s.value; again(); });
