@@ -28,6 +28,8 @@ meta.timing 에 함께 저장해 정보 조건 S0 · S1 · S2 를 모두 이 세
 인스턴스 규칙 (docs/experiment_mip_spec.html 1절 · web/app/realdata.py 와 같은 틀)
   - 블록 하나 · 구간 [t0, t0+L) 에 크레인이 시작한 본 작업. SC = 홀수호기 DS · LD, LC = 짝수호기 GI · GO, s_start 순서 = 정해진 순서
   - 준비 a: AGV = 실제 도착 a_arrival, 트럭 = 요청 q_request (트럭 도착은 기록에 없음). 연결이 안 된 작업은 q → s 순으로 대신 (보고서에 개수)
+  - 블록 간 이적 MO · MI 는 본 작업처럼 (2026-11-30): 해측 TP 로 내보내는 MO = 적하 꼴(SC, 리핸들 포함), 해측 TP 에서 받는 MI = 양하 꼴(SC),
+    육측 TP 에서 받는 MI = 반입 꼴(LC). 차량 도착 = REQ_DT. id 는 MO_n · MI_n, 유형 칸은 LD · DS · GI (meta.btb_jobs). 육측 TP 로 내보내는 MO = 반출 꼴(LC): 도착 시각 기록이 없어 트럭이 이미 와 있다고 가정 (도착 = 작업 시작 · 리핸들이 있으면 첫 리핸들 시작)
   - BK 처리시간 = 실제 처리시간 − 직전 위치에서 출발 bay 까지 빈 이동 (기록에는 접근 이동이 들어 있고 모형은 따로 더하므로, 2026-11-27)
   - 리핸들 (2026-11-27 고침): 원자료 AH_REASON 의 겨냥 컨테이너로 본 작업에 직접 붙인다 (load_target). 개수 = max(rh_cnt, 겨냥 AH 수) − 구간 시작 전에 끝낸 것,
     내려놓는 bay = 그 AH 의 to_bay. 겨냥 AH 가 없으면 예전처럼 직전 연속 AH 사슬 (다른 작업을 겨냥한 AH 는 빼고), 그것도 없으면 제자리.
@@ -147,7 +149,8 @@ def load_btb(a):
     """BTB (블록 간 이적) MO · MI 를 원자료 WAS_ARMG_CAPA 에서 읽는다 (작업 레코드에는 없음)."""
     os.makedirs(CACHE, exist_ok=True)
     t = time.time()
-    cols = ["JOB_TYPE", "MACH_NO", "WRK_START_DT", "COMP_DT", "FM_BLK", "FM_BAY", "TO_BLK", "TO_BAY"]
+    cols = ["JOB_TYPE", "MACH_NO", "WRK_START_DT", "COMP_DT", "FM_BLK", "FM_BAY", "TO_BLK", "TO_BAY",
+            "REQ_DT", "TWIST_LOCK_DT", "TWIST_REL_DT", "RH_CNT", "CONT_NO"]
     try:
         import pyarrow.dataset as ds
         tab = ds.dataset(sorted(glob.glob(os.path.join(ARMG, "*.parquet"))), format="parquet").to_table(columns=cols, filter=ds.field("JOB_TYPE").isin(["MO", "MI"]))
@@ -160,7 +163,11 @@ def load_btb(a):
         "job_type": df.JOB_TYPE.astype(str), "crane": pd.to_numeric(df.MACH_NO, errors="coerce"),
         "start": ts(df.WRK_START_DT.astype(str).str[:19]), "end": ts(df.COMP_DT.astype(str).str[:19]),
         "from_blk": df.FM_BLK.astype(str), "from_bay": pd.to_numeric(df.FM_BAY, errors="coerce"),
-        "to_blk": df.TO_BLK.astype(str), "to_bay": pd.to_numeric(df.TO_BAY, errors="coerce")})
+        "to_blk": df.TO_BLK.astype(str), "to_bay": pd.to_numeric(df.TO_BAY, errors="coerce"),
+        # 본 작업처럼 넣을 때 쓰는 값: 차량 요청 · 차량 서비스 종료(MO 내려놓음, MI 들어 올림) · 리핸들 수 · 컨테이너
+        "req": ts(df.REQ_DT.astype(str).str[:19]),
+        "c_out": np.where(df.JOB_TYPE.astype(str) == "MO", ts(df.TWIST_REL_DT.astype(str).str[:19]), ts(df.TWIST_LOCK_DT.astype(str).str[:19])),
+        "rh_cnt": pd.to_numeric(df.RH_CNT, errors="coerce"), "cont": df.CONT_NO.astype(str)})
     lo, hi = pd.Timestamp(LOAD_FROM).value // 10**9, pd.Timestamp(LOAD_TO).value // 10**9
     df = df[(df.start >= lo) & (df.start < hi) & df.crane.notna()]
     df["block"] = np.where(df.job_type == "MO", df.from_blk, df.to_blk)      # 이 이동을 한 야드 블록
@@ -353,6 +360,33 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
     report = Counter()
     seqs, timing, actual, init, ready, cranes = {"SC": [], "LC": []}, {}, [], {}, {}, {}
     window_rids = set()
+    def btb_role(x):
+        """블록 간 이적(MO · MI)을 본 작업처럼 넣을 수 있으면 그 유형, 아니면 None (→ BK).
+        해측 TP 로 내보내는 MO = 적하 꼴(SC), 해측 TP 에서 받는 MI = 양하 꼴(SC), 육측 TP 에서 받는 MI = 반입 꼴(LC).
+        육측 TP 로 내보내는 MO = 반출 꼴(LC): 차량 요청이 작업 뒤에 찍혀 도착 시각을 알 수 없으므로 트럭이 이미 와 있다고 가정한다
+        (도착 = 작업 시작, 리핸들이 있으면 첫 리핸들 시작. 2026-11-30 사용자 결정). 반대쪽 크레인이 한 것은 BK."""
+        if "req" not in btb_blk.columns or pd.isna(x.crane):
+            return None
+        odd = int(x.crane) % 2 == 1
+        if x.job_type == "MO":
+            if not (pd.notna(x.from_bay) and 1 <= x.from_bay <= n_bay):
+                return None
+            if str(x.to_blk).endswith("W") and odd and pd.notna(x.req):
+                return "LD"
+            if str(x.to_blk).endswith("L") and not odd:
+                return "GO"
+            return None
+        if pd.isna(x.req):
+            return None
+        if not (pd.notna(x.to_bay) and 1 <= x.to_bay <= n_bay):
+            return None
+        if str(x.from_blk).endswith("W") and odd:
+            return "DS"
+        if str(x.from_blk).endswith("L") and not odd:
+            return "GI"
+        return None
+
+    btb_jobs, btb_cnt = {}, Counter()
     # 겨냥 컨테이너로 붙는 AH: 구간 안 적하 · 반출마다, 그 작업 시작 전 6시간 안에 그 컨테이너를 겨냥한 AH (누가 했든)
     by_target = {}
     has_target = "target" in r_blk.columns and "cont" in m_blk.columns
@@ -363,6 +397,13 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
             if len(ch):
                 by_target[int(j.rid)] = ch
                 consumed.update(int(x) for x in ch.rid)
+        if with_bk and "cont" in btb_blk.columns:          # 본 작업처럼 넣는 해측 MO 의 리핸들도 같은 방식으로
+            for x in btb_blk[(btb_blk.start >= t0) & (btb_blk.start < t1)].itertuples():
+                if btb_role(x) in ("LD", "GO"):
+                    ch = ahs[(ahs.target == x.cont) & (ahs.start < x.start) & (ahs.start >= x.start - 6 * H)].sort_values("start")
+                    if len(ch):
+                        by_target[("btb", x.Index)] = ch
+                        consumed.update(int(v) for v in ch.rid)
     for side, types in (("SC", ("DS", "LD")), ("LC", ("GI", "GO"))):
         odd = 1 if side == "SC" else 0
         mine = m_blk[(m_blk.crane % 2 == odd)]
@@ -461,6 +502,40 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
                 add_bk(x.start, x.end, o, d, str(x.job_type), getattr(x, "flex_kind", None), getattr(x, "created", None))
             win_b = btb_blk[btb_blk.crane.isin(crn) & (btb_blk.start >= t0) & (btb_blk.start < t1)]
             for x in win_b.itertuples():
+                role = btb_role(x)
+                if role:                                   # 본 작업처럼: 차량이 TP 에 오는 작업 (2026-11-30)
+                    bay = int(x.from_bay if x.job_type == "MO" else x.to_bay)
+                    rc, rh_d = 0, None
+                    a_raw = x.req
+                    if role == "GO":                       # 육측 MO: 트럭이 이미 와 있다고 가정
+                        a_raw = x.start
+                        report["mo_land_assumed_arrival"] += 1
+                    if role in ("LD", "GO"):
+                        rc = int(x.rh_cnt) if pd.notna(x.rh_cnt) else 0
+                        tg = by_target.get(("btb", x.Index))
+                        if role == "GO" and tg is not None and (tg.start >= t0).any():
+                            a_raw = min(float(a_raw), float(tg.start[tg.start >= t0].min()))
+                        if tg is not None:
+                            early = int((tg.start < t0).sum())
+                            rc = max(rc, len(tg)) - early
+                            to = [int(v) if pd.notna(v) and 1 <= v <= n_bay else bay for v in tg.to_bay[tg.start >= t0]]
+                            d = (to[-rc:] if len(to) >= rc else [bay] * (rc - len(to)) + to) if rc else []
+                            rh_d = None if all(v == bay for v in d) else d
+                        report["mo_rh"] += rc
+                    a_m = max(0.0, float(a_raw) - t0)
+                    btb_cnt[x.job_type] += 1
+                    jid = f"{x.job_type}_{btb_cnt[x.job_type]}"
+                    items.append((float(x.start), len(items), Job(jid, role, bay, r_c=rc, rh_d=rh_d, a=round(a_m, 1))))
+                    btb_jobs[jid] = x.job_type
+                    report[f"btb_job_{x.job_type}"] += 1
+                    rel = lambda v: None if pd.isna(v) else round(float(v) - t0, 1)
+                    out = x.c_out if pd.notna(x.c_out) else x.end
+                    timing[jid] = {"q": rel(x.req), "a": rel(a_raw), "r": None, "a_known": rel(a_raw), "s": rel(x.start), "c": rel(out), "valid": True,
+                                   "a_from": "s" if role == "GO" else "q"}
+                    if pd.notna(out):
+                        actual.append({"type": role, "crane": side, "end": float(out) - t0, "wait": float(out) - t0 - a_m,
+                                       "service": float(out) - float(a_raw), "btb": x.job_type})
+                    continue
                 tp_mo = 0 if str(x.to_blk).endswith("W") else n_bay + 1
                 tp_mi = 0 if str(x.from_blk).endswith("W") else n_bay + 1
                 if x.job_type == "MO":
@@ -554,10 +629,13 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
             "makespan_by_crane": {c: round(max(x["end"] for x in actual if x["crane"] == c), 1)
                                   for c in ("SC", "LC") if any(x["crane"] == c for x in actual)},
             "n_jobs": len(actual),
+            # 블록 간 이적(MO · MI) 차량 몫 — 위 합계에 들어 있음 (유형은 적하 · 양하 · 반입 꼴로 셈)
+            "truck_wait_btb": round(sum(x["wait"] for x in actual if x.get("btb")), 1), "n_btb": sum(1 for x in actual if x.get("btb")),
             "note": "truck_wait_* = Σ(c − a) 모형 목적과 같은 기준 (a 는 구간 시작 전이면 0). service_* = Σ(c − q) 요청 → 서비스 종료. "
                     "모형 밖 크레인 이동(other_moves)도 실제로는 크레인 시간을 썼으므로 참고용.",
         },
         "timing": timing,
+        "btb_jobs": btb_jobs,      # 본 작업처럼 넣은 블록 간 이적: 작업 id → MO / MI (유형 칸은 LD · DS · GI)
         "timing_note": "구간 시작 기준 초. q 요청 · a 준비(AGV 실제 도착, 트럭 요청) · r 작업 공개 · a_known 도착 확정 · s 실제 시작 · c 실제 서비스 종료. "
                        "S1 은 AGV 를 a − 30분에, S2 는 r 에 공개하고 a_known 에 도착 확정 (docs/experiment_mip_spec.html 2.3).",
         "report": dict(report),
