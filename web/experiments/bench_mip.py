@@ -22,6 +22,18 @@ MIP 크기 · 계산 시간 측정 (실험할 MIP 4종 A~D)
   # 3) 정적 전체 문제 (서버): 세트 전체를 시간 제한까지
   python experiments/bench_mip.py time --sets real2026_3h --k all --models A0,A,B,C,D --time-limit 900 --threads 16
 
+  # 4) 작업 수별 계산 시간 (2026-12-01): scale2026 세트 = 본 작업 N = 10 ~ 100 으로 자른 46개 (make_scale_sets.py)
+  python experiments/bench_mip.py time --sets scale2026 --k all --bk bk --models A0,A,B,C,D --time-limit 900 --threads 16 \
+         --out experiments/out/mip_time_scale.csv
+  #    끝나면 요약이 화면에 나오고 mip_time_scale_summary.csv · mip_time_scale_report.html 이 같이 생긴다. 돌리는 중이나 나중에 다시 만들려면:
+  python experiments/bench_mip.py report --out experiments/out/mip_time_scale.csv
+  #    (Gurobi 없는 컴퓨터에서는 python experiments/mip_time_report.py <CSV>)
+
+결과 파일 (--out, 인스턴스 하나가 끝날 때마다 다시 씀 → 돌리는 중에도 열어 볼 수 있음)
+  한 행 = 인스턴스 × BK 모드 × 모델. instance · bk · model · n_main(본 작업 + BK) · n_bk · n_rh(리핸들) · vars · bin_vars · constrs ·
+  status(OPTIMAL | TIME_LIMIT) · time_s(솔버 계산 시간) · nodes · obj · bound · gap(시간 제한에 걸렸을 때 남은 차이, 0.05 = 5 %)
+보고서 (report): 모델별로 최적해를 구한 본 작업 수, N 별 계산 시간 그림, 구간 × N 표, 목적함수 값 (mip_time_report.py 참고)
+
 --solver highs 이면 Gurobi 로 만든 같은 모형을 MPS 로 내보내 HiGHS 로 푼다 (Gurobi 라이선스가 없거나 크기 제한일 때 경향 확인용).
 
 크레인을 쓸 수 없는 시간 BK (2026-11-26): exp2026 은 BK 를 넣은 한 벌. --bk both(기본)면 인스턴스마다 BK 포함 · 본 작업만
@@ -262,6 +274,15 @@ def write_rows(path: str, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
+def cmd_report(args) -> None:
+    """--out 의 CSV(time 결과) → 화면 요약 + <이름>_summary.csv + <이름>_report.html (mip_time_report.py)."""
+    if not os.path.exists(args.out):
+        sys.exit(f"{args.out} 가 없습니다. --out 에 time 으로 만든 CSV 를 주세요.")
+    sys.path.insert(0, HERE)
+    import mip_time_report
+    mip_time_report.report(args.out)
+
+
 def cmd_size(args) -> None:
     rows = []
     insts = instances_for(args)
@@ -325,11 +346,13 @@ def cmd_time(args) -> None:
                                      ensure_ascii=False), flush=True)
                 write_rows(args.out, rows)
     write_rows(args.out, rows)
+    print(f"\n결과 저장: {args.out} ({len(rows)}행)")
+    cmd_report(args)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["size", "time"])
+    ap.add_argument("cmd", choices=["size", "time", "report"], help="report = --out 의 CSV(time 결과)를 읽어 작업 수별 요약 표")
     ap.add_argument("--sets", default="real2026_3h")
     ap.add_argument("--bk", default="both", choices=["both", "bk", "main"],
                     help="크레인을 쓸 수 없는 시간 BK: both = BK 포함 · 본 작업만 둘 다 (기본), bk | main = 하나만. BK 가 없는 세트는 무시")
@@ -346,7 +369,7 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="앞에서부터 인스턴스 몇 개만")
     ap.add_argument("--out", default=os.path.join(HERE, "out", "mip_bench.csv"))
     args = ap.parse_args()
-    {"size": cmd_size, "time": cmd_time}[args.cmd](args)
+    {"size": cmd_size, "time": cmd_time, "report": cmd_report}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -240,7 +240,14 @@ rsync -av --delete web/data/instance_sets/scale2026 hyeonjun@10.92.62.51:~/Pre-D
 # 서버 — 모델 A0 · A · B · C · D 를 인스턴스마다 시간 제한까지 (행마다 본 작업 수 · 변수 수 · 계산 시간 · gap)
 cd ~/Pre-Determined_Rehandle && python3 web/experiments/bench_mip.py time --sets scale2026 --k all --models A0,A,B,C,D \
     --time-limit 900 --threads 16 --out web/experiments/out/mip_time_scale.csv
+# 보고서 (돌리는 중에도 가능, 그때까지 끝난 것만): 모델별로 최적해를 구한 본 작업 수 · N 별 계산 시간 그림 · 구간 × N 표 · 목적함수 값
+#   → mip_time_scale_report.html + mip_time_scale_summary.csv (화면에도 요약). Gurobi 없는 Mac 에서는 mip_time_report.py <CSV>
+python3 web/experiments/bench_mip.py report --out web/experiments/out/mip_time_scale.csv
 ```
+
+결과는 `--out` 의 CSV 한 개 (인스턴스 하나가 끝날 때마다 다시 씀), 웹 결과 보관함에는 들어가지 않는다. 한 번에 하나씩 순서대로 풀고 기본은 BK 포함 · 본 작업만 둘 다라
+46 × 2 × 모델 5개 = 460번이다. 큰 인스턴스는 시간 제한까지 가므로 `tmux` 안에서 돌리고, 먼저 `--bk bk --time-limit 300` 으로 한 번 훑어보는 편이 낫다.
+Mac 으로 가져오기: `rsync -av hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/experiments/out/mip_time_scale*.csv .`
 
 `exp2026_5h` 를 다시 만들면 `make_scale_sets.py` 도 다시 돌려 보낸다 (잘라 온 원본이 바뀌므로).
 
