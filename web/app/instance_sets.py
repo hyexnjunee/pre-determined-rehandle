@@ -281,6 +281,16 @@ SETS = {
         "specs": None, "files_only": True, "T": 5 * 3600.0, "tag": "exp5h", "current": True,
         "experiments": "E2 롤링 S1 · S2 (3시간과 짝) — BK 포함 · 본 작업만 둘 다",
     },
+    # MIP 계산 시간 측정용 (2026-12-01): exp2026_5h 의 구간 6개를 시간 순으로 앞의 본 작업 N개만 남겨 자른 것.
+    # 동원 파생물이라 GitHub 에 없음 → Mac 에서 web/experiments/make_scale_sets.py → 서버로 rsync
+    "scale2026": {
+        "title": "MIP 계산 시간 · 작업 수별 (scale2026)",
+        "note": "본 작업 수가 늘면 MIP 계산 시간이 얼마나 늘어나는지 재는 세트. exp2026_5h 의 구간 6개(L2_01 · L3_04 · L3_08 · L1_07 · R_10 · Q_06, "
+                "리핸들 밀도가 서로 다름)를 시간 순으로 앞에서부터 본 작업 N = 10 ~ 100개만 남겨 잘랐다. 묶음 N10 · N20 … = 본 작업 수. "
+                "같은 구간의 작은 것은 큰 것에 포함된다. 파라미터 · 도착 시각 · BK 는 원래 구간 그대로이고, 실제 기록과 비교하는 세트가 아니다.",
+        "specs": None, "files_only": True, "T": 5 * 3600.0, "tag": "scale", "current": True,
+        "experiments": "E3 크기별 계산 시간 — 묶음(N)마다 모델별 계산 시간 · gap. 서버 일괄: bench_mip.py time --sets scale2026 --k all",
+    },
     "rolling5h": {
         "title": "롤링 실험 세트 (5시간)",
         "note": "트럭 도착이 5시간에 고르게 퍼진 인스턴스. 균형 27개(SC·LC 부하 0.5/0.7/0.9 격자 × 시드 3) + 극단 16개(8가지 × 시드 2). "
@@ -447,7 +457,8 @@ def load_set(set_name: str, data_dir: str | None = None) -> dict:
                 insts[r["id"]] = _I.from_dict(json.load(f))
         return {**d, **_show(set_name), "source": folder, "instances": insts}
     if SETS[set_name].get("files_only"):
-        how = "make_record_sets.py all" if set_name.startswith("exp2026") else "make_real_sets.py"
+        how = ("make_record_sets.py all" if set_name.startswith("exp2026")
+               else "make_scale_sets.py" if set_name.startswith("scale2026") else "make_real_sets.py")
         return {"set": set_name, **_show(set_name),
                 "note": SETS[set_name]["note"] + f" ⚠ 이 컴퓨터에는 인스턴스 파일이 없습니다 (Mac 에서 {how} → rsync, SERVER.md 8절).",
                 "rows": [], "source": "파일 없음", "instances": {}, "files_only": True}

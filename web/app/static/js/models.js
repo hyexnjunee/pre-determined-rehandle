@@ -1,4 +1,4 @@
-// 실행 ② 모델: 정적 / 롤링 묶음 · 옵션(바꾼 것만 표시) · 오른쪽 실행 설정
+// 실행 ② 모델: 정적 / 롤링 묶음 · 옵션(바꾼 것만 표시) · 오른쪽 실행 설정 (공통 설정: AGV 정보 H · 롤링 작업 갱신을 한 번에)
 import {$, $$, esc, state, store, on, ROLE_LABEL, OBJ_LABEL, METHOD_GROUPS, BK_LABEL} from './core.js';
 import {instFacts} from './instance.js';
 import {startRun} from './run.js';
@@ -27,6 +27,38 @@ export function collectOptions() {
   const out = {};
   state.config.methods.forEach(m => { out[m.key] = {}; Object.keys(m.options || {}).forEach(k => out[m.key][k] = optVal(m, k)); });
   return out;
+}
+
+// ---------------------------------------------------------------- 공통 설정 (2026-12-01): 누르면 해당하는 모든 모델의 옵션을 한 번에 바꾼다
+//  · AGV 정보를 미리 아는 시간 H: 정적 모델은 ld_lookahead_min, 롤링 모델은 agv_info_min (비교군처럼 이 옵션이 없는 모델은 그대로)
+//  · 롤링 작업 갱신: replan_mode · replan_interval_min ('event' = 새 정보마다, 숫자 = 그 분 간격으로 한꺼번에)
+const H_PRESETS = [30, 45, 60, 90, 120];
+const REPLAN_PRESETS = ['event', 30, 45, 60, 90, 120];
+const EVENT_MODE = '새 정보마다', PERIODIC_MODE = '일정 간격';
+const hKey = m => ['agv_info_min', 'ld_lookahead_min'].find(k => m.options && k in m.options);
+const hMethods = () => state.config.methods.filter(hKey);
+const rollMethods = () => state.config.methods.filter(m => m.options && 'replan_mode' in m.options);
+const same = vs => (vs.length && vs.every(v => v === vs[0])) ? vs[0] : null;       // 모두 같으면 그 값, 아니면 null
+const commonH = () => same(hMethods().map(m => Number(optVal(m, hKey(m)))));
+const replanOf = m => String(optVal(m, 'replan_mode')) === PERIODIC_MODE ? Number(optVal(m, 'replan_interval_min')) : 'event';
+const commonReplan = () => same(rollMethods().map(replanOf));
+function setCommonH(v) { hMethods().forEach(m => { (OPTS[m.key] = OPTS[m.key] || {})[hKey(m)] = v; }); }
+function setCommonReplan(v) {
+  rollMethods().forEach(m => { const o = OPTS[m.key] = OPTS[m.key] || {};
+    if (v === 'event') { o.replan_mode = EVENT_MODE; delete o.replan_interval_min; } else { o.replan_mode = PERIODIC_MODE; o.replan_interval_min = v; } });
+}
+function commonHTML() {
+  const h = commonH(), rp = commonReplan(), nh = hMethods().length, nr = rollMethods().length;
+  const chip = (attr, v, on, text) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr}="${v}" aria-pressed="${on}">${text}</button>`;
+  const other = (v, unit) => v == null ? '<span class="chg">모델마다 다름</span>' : `<span class="chg">지금 ${esc(v)}${unit}</span>`;
+  return `${nh ? `<div><span class="lbl" id="rs-h-l">AGV 정보를 미리 아는 시간 H <span class="muted">(모든 모델 공통)</span></span>
+      <div class="chips" role="group" aria-labelledby="rs-h-l">${H_PRESETS.map(v => chip('data-ch', v, h === v, v + '분')).join('')}
+        ${h == null || !H_PRESETS.includes(h) ? other(h, '분') : ''}</div>
+      <div class="hint">적하 rehandle 을 AGV 도착 H분 전부터 할 수 있다. 롤링은 AGV 작업을 H분 전에 알게 된다. 누르면 모델 ${nh}개에 한 번에 적용.</div></div>` : ''}
+    ${nr ? `<div><span class="lbl" id="rs-rp-l">롤링 작업 갱신 <span class="muted">(롤링 모델 공통)</span></span>
+      <div class="chips" role="group" aria-labelledby="rs-rp-l">${REPLAN_PRESETS.map(v => chip('data-cr', v, rp === v, v === 'event' ? '작업 갱신마다' : v + '분')).join('')}
+        ${rp == null || !REPLAN_PRESETS.includes(rp) ? other(rp, '분') : ''}</div>
+      <div class="hint">작업 갱신마다 = 새 정보(트럭 도착 · AGV 정보)가 들어올 때마다 다시 계획. 30분 = 30분마다 그 사이 들어온 작업을 한꺼번에 반영. 롤링 모델 ${nr}개에 적용.</div></div>` : ''}`;
 }
 
 export function renderModelStep(el) {
@@ -100,6 +132,7 @@ function renderRunset() {
     <div><label for="rs-owner">실행자</label><input id="rs-owner" value="${esc(prev.owner)}" placeholder="이름"></div>
     <div><label for="rs-obj">목적함수 <span class="muted">(모든 모델 공통)</span></label><select id="rs-obj">
       ${Object.entries({truck_wait: '모든 트럭 대기 합 (DS·LD·GI·GO)', makespan: 'makespan', go_wait: 'GO 트럭 대기 합만'}).map(([k, t]) => `<option value="${k}"${state.objective === k ? ' selected' : ''}>${t} 최소화</option>`).join('')}</select></div>
+    ${commonHTML()}
     ${f.bk ? `<div><label for="rs-bk">크레인을 쓸 수 없는 시간 BK <span class="muted">(이 인스턴스 ${f.bk}개)</span></label><select id="rs-bk">
       <option value="both"${bk === 'both' ? ' selected' : ''}>둘 다 돌려 나란히 보기</option><option value="bk"${bk === 'bk' ? ' selected' : ''}>BK 포함만</option>
       <option value="main"${bk === 'main' ? ' selected' : ''}>본 작업만 (BK 를 뺀 같은 인스턴스)</option></select>
@@ -119,6 +152,9 @@ function renderRunset() {
     if ($('#rs-bk', box)) store.set('rw_bk', $('#rs-bk', box).value); state.objective = $('#rs-obj', box).value; };
   $$('input,select', box).forEach(el => el.addEventListener('change', () => { remember(); if (el.id === 'rs-bk') renderRunset(); }));
   $('#rs-label', box).addEventListener('input', remember);
+  const applyCommon = fn => { remember(); fn(); const y = window.scrollY; renderLists(); renderRunset(); window.scrollTo(0, y); };
+  $$('[data-ch]', box).forEach(b => b.onclick = () => applyCommon(() => setCommonH(+b.dataset.ch)));
+  $$('[data-cr]', box).forEach(b => b.onclick = () => applyCommon(() => setCommonReplan(b.dataset.cr === 'event' ? 'event' : +b.dataset.cr)));
   $('#rs-run', box).onclick = () => {
     remember();
     const label = $('#rs-label', box).value.trim();

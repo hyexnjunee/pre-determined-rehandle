@@ -231,6 +231,19 @@ rsync 는 이 사본을 바꾸지 않는다 (2026-11-30 에 옛 사본으로 실
 cd ~/Pre-Determined_Rehandle && python3 deploy/clean_set_copies.py
 ```
 
+**MIP 계산 시간 세트 scale2026 (2026-12-01)** — 본 작업 수 N = 10 ~ 100 으로 자른 46개 (`exp2026_5h` 의 구간 6개에서, web/README.md). 이것도 동원 파생물이라 rsync 로 보낸다.
+
+```bash
+# Mac — exp2026_5h 에서 잘라 만들기 (몇 초) → 서버로
+cd ~/workspace/2026/Pre-Determined_Rehandle && python3 web/experiments/make_scale_sets.py
+rsync -av --delete web/data/instance_sets/scale2026 hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/data/instance_sets/
+# 서버 — 모델 A0 · A · B · C · D 를 인스턴스마다 시간 제한까지 (행마다 본 작업 수 · 변수 수 · 계산 시간 · gap)
+cd ~/Pre-Determined_Rehandle && python3 web/experiments/bench_mip.py time --sets scale2026 --k all --models A0,A,B,C,D \
+    --time-limit 900 --threads 16 --out web/experiments/out/mip_time_scale.csv
+```
+
+`exp2026_5h` 를 다시 만들면 `make_scale_sets.py` 도 다시 돌려 보낸다 (잘라 온 원본이 바뀌므로).
+
 웹 실행 탭 "실험 세트" 의 "지금 실험" 줄에 exp2026 3시간 · 5시간이 보이고 3시간이 기본으로 열린다. 아래 명령은 모두 `--bk both` 가 기본이라
 한 번에 두 시뮬레이션을 돌린다 (시간 두 배). 하나만이면 `--bk bk` 또는 `--bk main`. 실험 MIP 키 (docs/experiment_mip_spec.html 2.2):
 A0 `full_base` · `roll_base`, A `full_coopoff` · `roll_coopoff`, B `full_coop` · `roll_coop`, C `full_swaponly` · `roll_swaponly`, D `full_swap` · `roll_swap`.
