@@ -78,7 +78,7 @@ class CoopRehandle(NotebookModel):
                 kind="RH" if i in Set_R else ("BK" if Tasks[i]["type"] == "BK" else "main"),
                 job_type=Tasks[i]["type"], parent=parent.get(i, ""), home=home[i],
                 assisted=(crane != home[i]), ready=float(ns["a"].get(i, Tasks[i].get("a", 0))),
-                truck_out=(round(st + float(ns["pick"]), 4) if Tasks[i]["type"] in ("DS", "GI")
+                truck_out=(round(st + float(ns.get("PICK_V", {}).get(home[i], ns["pick"])), 4) if Tasks[i]["type"] in ("DS", "GI")
                            else round(st + du, 4)),
                 
             ))

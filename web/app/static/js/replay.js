@@ -9,7 +9,9 @@ const RP = {pick: null, t: null, playing: false, speed: 'normal', raf: 0};
 // ---------------------------------------------------------------- 궤적 다시 그리기 (스케줄 → 시각별 bay)
 // 스케줄의 start 는 o 에서 집기 시작하는 시각. 빈 이동은 '가장 늦게 출발' 로 본다.
 function tracks(r, inst) {
-  const p = (inst && inst.params) || {}, th = +p.t_hat || 1, drop = +p.drop || 0;
+  const p = (inst && inst.params) || {}, th = +p.t_hat || 1, drop0 = +p.drop || 0;
+  // 본 작업은 원래 크레인의 놓기 시간 (크레인별 값이 있으면), rehandle · BK 는 공통 값
+  const dropOf = e => e.kind === 'main' ? (+(p[(e.home || e.crane) === 'SC' ? 'drop_sc' : 'drop_lc'] ?? p.drop) || 0) : drop0;
   const blk = (inst && inst.block) || {}, out = {};
   ['SC', 'LC'].forEach(c => {
     const es = (r.schedule || []).filter(e => e.crane === c).sort((a, b) => a.start - b.start);
@@ -19,7 +21,7 @@ function tracks(r, inst) {
     es.forEach(e => {
       const leave = Math.max(t, e.start - Math.abs(e.o - pos) * th);
       pts.push([leave, pos], [e.start, e.o]);
-      const tv = Math.abs(e.d - e.o) * th, t1 = Math.max(e.start, e.end - drop - tv), t2 = Math.max(t1, e.end - drop);
+      const drop = dropOf(e), tv = Math.abs(e.d - e.o) * th, t1 = Math.max(e.start, e.end - drop - tv), t2 = Math.max(t1, e.end - drop);
       const sp = [[e.start, e.o], [t1, e.o], [t2, e.d], [e.end, e.d]];
       segs.push({e, pts: sp}); pts.push(sp[1], sp[2], sp[3]);
       t = e.end; pos = e.d;

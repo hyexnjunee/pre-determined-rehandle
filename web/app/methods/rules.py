@@ -89,7 +89,7 @@ def tasks_of(inst: Instance, split: bool, ld_lookahead: float | None = None):
                 prec.append((last, job.id))
             pts = [o,d] + ([] if split else dests)
             tasks[job.id] = Task(job.id, crane, o, d,
-                                 abs(o-d)*p.t_hat+p.pick+p.drop+(0 if split else rh_time),
+                                 abs(o-d)*p.t_hat+p.h_of(crane)+(0 if split else rh_time),
                                  inst.ready(job), job.type, rh_time=0 if split else rh_time,
                                  lo=min(pts), hi=max(pts))
             seqs[crane].append(job.id)
@@ -180,7 +180,7 @@ def objective(inst, tasks, starts, name):
     span = max(starts[t]+q.duration for t,q in tasks.items())
     if name == "makespan":
         return span
-    return sum(starts[t]+(inst.params.pick if q.type in ("DS","GI") else q.duration)-q.ready
+    return sum(starts[t]+(inst.params.pick_of(q.home) if q.type in ("DS","GI") else q.duration)-q.ready
                for t,q in tasks.items() if q.type not in ("RH","BK","FX") and (name=="truck_wait" or q.type=="GO")) + .001*span
 
 
@@ -355,7 +355,7 @@ class PriorityRule(Method):
                 start=st,end=st+q.duration,duration=q.duration,kind="RH" if q.type=="RH" else ("BK" if q.type=="BK" else "main"),
                 job_type=q.type,parent=q.parent,home=q.home,assisted=assigned[t]!=q.home,
                 rh_time=q.rh_time,ready=q.ready,
-                truck_out=st+(inst.params.pick if q.type in ("DS","GI") else q.duration)))
+                truck_out=st+(inst.params.pick_of(q.home) if q.type in ("DS","GI") else q.duration)))
         res.status="CANCELLED" if nbrunner.cancelled() else "HEURISTIC_LIMIT" if stopped else "HEURISTIC"
         res.feasible=True
         res.objective=objective(inst,tasks,starts,name)

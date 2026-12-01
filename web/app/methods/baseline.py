@@ -38,7 +38,7 @@ class BaselineRehandle(NotebookModel):
                 start=round(st, 4), end=round(st + du, 4), duration=round(du, 4),
                 kind="BK" if Tasks[i]["type"] == "BK" else "main", job_type=Tasks[i]["type"], home=home[i],
                 rh_time=float(rh_time.get(i, 0)), ready=float(Tasks[i].get("a", 0)),
-                truck_out=(round(st + float(ns["pick"]), 4) if Tasks[i]["type"] in ("DS", "GI")
+                truck_out=(round(st + float(ns.get("PICK_V", {}).get(home[i], ns["pick"])), 4) if Tasks[i]["type"] in ("DS", "GI")
                            else round(st + du, 4)),
                 
             ))

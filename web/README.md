@@ -108,6 +108,7 @@ bound · gap · `*`(최적 증명)는 그 목적함수 기준이다.
 ```
 
 - `seq_sc`, `seq_lc` 의 순서가 곧 predetermined sequence. SC 는 DS/LD, LC 는 GI/GO 만.
+- `params.pick_sc` · `drop_sc` · `pick_lc` · `drop_lc` (선택, 2026-12-01): 크레인별 본 작업 집기 · 놓기 (SC = 양하 · 적하, LC = 반입 · 반출). 비우면 공통 `pick` · `drop`. rehandle · BK · ETD 의 λ 는 공통 값 그대로. 실험 세트 exp2026 은 구간마다 그 구간 기록에서 역산한 값이 들어 있음 (`meta.params_by_crane`, `analysis/time_params/s4_window_params.py`)
 - `params.rh_handle` (선택): 다른 bay 로 옮기는 rehandle 의 집기 + 놓기 합. 비우면 본 작업과 같음 (pick + drop). 실데이터 값 2.1 · 58 / 92 · rh_handle 118 · ρ 111 (2026-11-27 재추정)
 - `r_c` 는 LD·GO 에만. `rh_d` 는 rehandle 별 내려놓을 bay (없으면 같은 bay 안에서 옮김, 처리시간 ρ).
 - `a` 는 그 작업 트럭의 도착 시각 (모든 작업). 비우면 `default_ready`.
@@ -124,7 +125,7 @@ DS·LD·GI·GO 개수, rehandle 발생 확률과 최대 개수, 다른 bay 로 �
 | 셀 | 찾는 표식 | 바꾸는 것 |
 |---|---|---|
 | 데이터 | `Seq_SC = {` | `N_BAY`, `Seq_SC`, `Seq_LC` |
-| 파라미터 | `rh_inplace =` | `safety_margin` `t_hat` `pick` `drop` `rh_inplace` `OBJ` (+ 협업 모델 `ALLOW_ASSIST` `HOME_RH_FIXED`) |
+| 파라미터 | `rh_inplace =` | `safety_margin` `t_hat` `pick` `drop` `rh_inplace` `rh_handle` `PICK_V` `DROP_V` `OBJ` (+ 협업 모델 `ALLOW_ASSIST` `HOME_RH_FIXED`) |
 | 데이터 (크레인) | `Crane = {` | 인스턴스에 시작 위치(`sc_init`, `lc_init`)가 있을 때만 `initial` 값을 바꿈 |
 | 솔브 | `model.Params.TimeLimit` | TimeLimit, OutputFlag, MIPGap, Threads, LogFile, 취소 콜백 (`model.optimize()` 앞에 삽입) |
 | 시각화 | `crane_colors = {` | 그대로 실행하되 soft 셀 (실패해도 해는 유지) |

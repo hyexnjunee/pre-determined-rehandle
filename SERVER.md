@@ -207,7 +207,8 @@ rsync -av ~/workspace/2026/Pre-Determined_Rehandle/data/ hyeonjun@10.92.62.51:~/
 크레인 시간의 약 29 % (3h) · 30 ~ 33 % (5h) 가 BK.
 **'본 작업만' 시뮬레이션은 따로 만들지 않고 실행할 때 BK 를 뺀다** — 웹 실행 옵션 `BK 포함 / 본 작업만 / 둘 다` (기본 둘 다 → 같은 표 · Gantt 에 나란히),
 실험 스크립트 `--bk both` (기본, 행에 `bk` 열 · report.md 에 'BK 포함 vs 본 작업만' 표), 노트북 `USE_BK = False`.
-규칙 LS 점검 (롤링 3h): 협업 없음이 실제 기록 대비 BK 포함 +6 % · 본 작업만 −26 %.
+본 작업 집기 · 놓기는 **구간마다 · 크레인마다** 그 구간 기록에서 역산한 값 (2026-12-01, `params.pick_sc` · `drop_sc` · `pick_lc` · `drop_lc`, 인스턴스 메모에 값이 적혀 있음).
+규칙 LS 점검 (롤링, BK 포함): 협업 없음의 실제 기록 대비 3h −2.3 % · 5h +1.6 % (구간별 오차 크기 평균 14 · 16 %p), 협업 효과 7.3 · 9.8 %.
 고른 기준과 첫 확인: `analysis/exp_sets_2026/README.md` (Mac). 동원 파생물이라 **GitHub 에 없다** → Mac 에서 만들어 rsync.
 
 ```bash
@@ -217,6 +218,17 @@ rsync -av --delete web/data/instance_sets/exp2026_3h web/data/instance_sets/exp2
       hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/data/instance_sets/
 # 서버 — 예전 두 판 중 BK 판 폴더는 이제 안 씀
 rm -rf ~/Pre-Determined_Rehandle/web/data/instance_sets/exp2026u_3h ~/Pre-Determined_Rehandle/web/data/instance_sets/exp2026u_5h
+```
+
+구간별 집기 · 놓기 값만 다시 뽑을 때 (`analysis/time_params/moves.parquet` 가 있어야 함): `python3 analysis/time_params/s4_window_params.py` → `python3 web/experiments/make_record_sets.py build`.
+공통 값으로 만들려면 `build --common-time`.
+
+**세트를 다시 보낸 뒤에는 인스턴스 목록의 옛 사본을 지운다.** 웹에서 세트를 "목록에 저장" 했거나 세트 인스턴스로 실행한 적이 있으면 `web/data/instances/exp2026_*.json` 에 그때의 사본이 남아 있고,
+rsync 는 이 사본을 바꾸지 않는다 (2026-11-30 에 옛 사본으로 실행된 적이 있음). 지난 실행 기록은 각자 인스턴스를 품고 있어 그대로 열린다.
+
+```bash
+# 서버 — 지금 세트와 내용이 다른 exp2026 사본만 삭제
+cd ~/Pre-Determined_Rehandle && python3 deploy/clean_set_copies.py
 ```
 
 웹 실행 탭 "실험 세트" 의 "지금 실험" 줄에 exp2026 3시간 · 5시간이 보이고 3시간이 기본으로 열린다. 아래 명령은 모두 `--bk both` 가 기본이라

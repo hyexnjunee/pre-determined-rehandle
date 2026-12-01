@@ -74,6 +74,7 @@ def draw(result, inst, notebook_dir: str, title: str | None = None) -> tuple[lis
         "makespan": float(max(e.end for e in sched)),
         "init": {"SC": init_pos(inst, "SC"), "LC": init_pos(inst, "LC")},
         "t_hat": float(p.t_hat), "pick": float(p.pick), "drop": float(p.drop),
+        "pick_v": {"SC": p.pick_of("SC"), "LC": p.pick_of("LC")}, "drop_v": {"SC": p.drop_of("SC"), "LC": p.drop_of("LC")},
         "delta": dl, "n_bay": n_bay,
         "Set_R": [e.task for e in sched if e.kind == "RH"],
         "obj": result.objective_name or "",
@@ -96,6 +97,7 @@ crane_initial = _d["init"]
 crane_index = {{"SC": 1, "LC": 2}}
 delta = {{(v, w): _d["delta"] * abs(crane_index[v] - crane_index[w]) for v in Set_V for w in Set_V}}
 t_hat, pick, drop = _d["t_hat"], _d["pick"], _d["drop"]
+PICK_V, DROP_V = _d["pick_v"], _d["drop_v"]
 Lambda, h = pick, pick + drop
 Bay = list(range(0, _d["n_bay"] + 2))
 ALLOW_ASSIST, OBJ = True, _d["obj"]

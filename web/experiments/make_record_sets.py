@@ -34,6 +34,10 @@ meta.timing 에 함께 저장해 정보 조건 S0 · S1 · S2 를 모두 이 세
   - 리핸들 (2026-11-27 고침): 원자료 AH_REASON 의 겨냥 컨테이너로 본 작업에 직접 붙인다 (load_target). 개수 = max(rh_cnt, 겨냥 AH 수) − 구간 시작 전에 끝낸 것,
     내려놓는 bay = 그 AH 의 to_bay. 겨냥 AH 가 없으면 예전처럼 직전 연속 AH 사슬 (다른 작업을 겨냥한 AH 는 빼고), 그것도 없으면 제자리.
     붙인 AH 는 누가 했든 BK 에서 뺀다 — 예전 규칙은 사슬 수가 안 맞는 리핸들을 BK 로도 넣어 겹쳐 셌다 (3시간판 109개, analysis/ah_free)
+  - 본 작업 집기 · 놓기는 구간마다 · 크레인마다 (2026-12-01): 그 구간 그 크레인 본 작업의 실제 처리시간(이동 · 차량 기다림 뺀 값)의 중앙값을
+    params.pick_sc · drop_sc · pick_lc · drop_lc 로 넣는다 (analysis/time_params/s4_window_params.py → window_params.csv, 본 작업 5개 미만이면 그 쪽 전체 중앙).
+    공통 58/92 하나로는 구간별 실제 속도 차이(SC 99 ~ 379 · LC 118 ~ 442 초) 때문에 협업 없음 재현이 −61 ~ +178 % 로 어긋났다. t̂ · rehandle · BK 는 그대로.
+    window_params.csv 가 없거나 --common-time 이면 예전처럼 공통 값만.
   - 크레인 시작 위치 · 준비 시각: 구간 시작 전 마지막 이동(본 작업 · AH · RH · BTB)의 도착 bay · 끝 시각 (CRANE_READY)
   - meta.actual: 같은 정의의 실제 대기 Σ(c − a) (모형 목적과 같은 기준) + Σ(c − q) (요청 → 서비스 종료, 논문 지표)
   - meta.timing[작업] = {q, a, r, a_known, s, c} — 구간 시작 기준 초 (음수 = 구간 전)
@@ -346,7 +350,7 @@ def select(a):
 
 
 # ----------------------------------------------------------------------------------------------- build
-def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
+def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk, wparams=None):
     """선택 구간 하나 → 길이 L 시간 인스턴스 (본 작업 + 크레인을 쓸 수 없는 시간 BK)."""
     with_bk = True
     bk_n = [0]
@@ -357,6 +361,12 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
     t0 = T0 if L == 3 else T0 - H
     t1 = t0 + L * H
     p = dict(REAL_PARAMS, safety_margin=DEFAULT_SAFETY_MARGIN)
+    by_crane = {}
+    for side in ("SC", "LC"):                              # 구간별 · 크레인별 본 작업 집기 · 놓기 (2026-12-01)
+        w = (wparams or {}).get((sel["wid"], L, side))
+        if w:
+            p[f"pick_{side.lower()}"], p[f"drop_{side.lower()}"] = w["pick"], w["drop"]
+            by_crane[side] = w
     report = Counter()
     seqs, timing, actual, init, ready, cranes = {"SC": [], "LC": []}, {}, [], {}, {}, {}
     window_rids = set()
@@ -635,6 +645,8 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
                     "모형 밖 크레인 이동(other_moves)도 실제로는 크레인 시간을 썼으므로 참고용.",
         },
         "timing": timing,
+        # 본 작업 집기 · 놓기를 이 구간 기록에서 역산한 값 (n = 본 작업 수, src = window: 이 구간 중앙값 / pool: 그 쪽 크레인 전체 중앙값)
+        "params_by_crane": by_crane,
         "btb_jobs": btb_jobs,      # 본 작업처럼 넣은 블록 간 이적: 작업 id → MO / MI (유형 칸은 LD · DS · GI)
         "timing_note": "구간 시작 기준 초. q 요청 · a 준비(AGV 실제 도착, 트럭 요청) · r 작업 공개 · a_known 도착 확정 · s 실제 시작 · c 실제 서비스 종료. "
                        "S1 은 AGV 를 a − 30분에, S2 는 r 에 공개하고 a_known 에 도착 확정 (docs/experiment_mip_spec.html 2.3).",
@@ -653,6 +665,7 @@ def build_one(sel, L, m_blk, r_blk, n_bay, btb_blk):
             f"{sel['block']} SC {cranes['SC']} / LC {cranes['LC']}, {start} 부터 {L}시간. 본 작업 {n_main}개, "
             f"적하 리핸들 {report['ld_rh']} · 반출 리핸들 {report['go_rh']}개, 목적 bay 복원 {report['rh_restored']}건. "
             f"작업 레코드(analysis/job_records)에서 만듦: AGV 준비 = 실제 도착, 트럭 = 요청. 안전 여유 {p['safety_margin']} 는 가정값."
+            + (" 본 작업 집기/놓기는 이 구간 기록에서 역산: " + " · ".join(f"{sd} {by_crane[sd]['pick']:g}/{by_crane[sd]['drop']:g}" for sd in ("SC", "LC") if sd in by_crane) + "." if by_crane else "")
             + (f" 크레인을 쓸 수 없는 시간 BK {n_bk}개 (SC {meta['bk']['share']['SC']:.0%} · LC {meta['bk']['share']['LC']:.0%} 시간)." if with_bk else ""))
     inst = Instance(id=f"exp2026_{wid}_{L}h", name=name,
                     block=Block(n_bay=n_bay, sc_init=sc_i, lc_init=lc_i, sc_ready=ready["SC"], lc_ready=ready["LC"]),
@@ -676,6 +689,15 @@ def build(a):
         print(f"build: 겨냥 컨테이너로 리핸들 연결 (AH {int(r.target.notna().sum()):,} · 본 작업 컨테이너 {int(m.cont.notna().sum()):,})")
     else:
         print("build: 겨냥 컨테이너 없음 → 예전 규칙 (직전 연속 AH)")
+    wparams = {}
+    wp = os.path.join(ROOT, "analysis", "time_params", "window_params.csv")
+    if os.path.exists(wp) and not getattr(a, "common_time", False):
+        for x in pd.read_csv(wp).itertuples():
+            if pd.notna(x.pick) and pd.notna(x.drop):
+                wparams[(x.wid, int(x.L), x.side)] = {"pick": float(x.pick), "drop": float(x.drop), "n": int(x.n), "src": x.src}
+        print(f"build: 구간별 · 크레인별 본 작업 집기 · 놓기 {len(wparams)}개 (window_params.csv)")
+    else:
+        print("build: 본 작업 집기 · 놓기는 공통 값 (window_params.csv 없음 또는 --common-time)")
     s = pd.read_csv(os.path.join(WORK, "selected.csv"))
     order = [g for g, *_ in GROUPS]
     summ = []
@@ -690,7 +712,7 @@ def build(a):
         for sel in s.to_dict("records"):
             blk = sel["block"]
             inst = build_one(sel, L, m[m.block == blk], r[r.block == blk], int(nbay[blk]),
-                             btb[btb.block == blk])
+                             btb[btb.block == blk], wparams)
             err = validate(inst)["errors"]
             if err:
                 print(f"  [!] {inst.id}: {err[:3]}")
@@ -721,6 +743,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", choices=["load", "load_btb", "load_target", "windows", "select", "build", "all"])
     ap.add_argument("--no-target", action="store_true", help="build: 리핸들을 예전 규칙(직전 연속 AH)으로 연결")
+    ap.add_argument("--common-time", action="store_true", help="build: 본 작업 집기 · 놓기를 구간별 값 대신 공통 값으로")
     a = ap.parse_args()
     os.makedirs(WORK, exist_ok=True)
     steps = ["load", "load_btb", "load_target", "windows", "select", "build"] if a.step == "all" else [a.step]

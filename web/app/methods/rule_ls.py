@@ -308,8 +308,8 @@ class _Search:
                 lb = max(lb, newst[a] + tasks[a].duration if a in newst else self.end[a])
             newst[t] = max(bound, lb)
             last = t
-        pick = self.p.pick
-        out_t = lambda t, s: s + (pick if tasks[t].type in ("DS", "GI") else tasks[t].duration)
+        pick_of = self.p.pick_of
+        out_t = lambda t, s: s + (pick_of(tasks[t].home) if tasks[t].type in ("DS", "GI") else tasks[t].duration)
         score = sum(self.w[t] * (out_t(t, st[t]) - out_t(t, newst[t])) for t in newst)
         if hi + 1 < len(old):
             nx = old[hi + 1]
@@ -483,7 +483,7 @@ class RuleLocalSearch(Method):
                 task=t, crane=assigned[t], o=q.o, d=q.d, start=s_, end=s_ + q.duration,
                 duration=q.duration, kind="RH" if q.type == "RH" else ("BK" if q.type == "BK" else "main"),
                 job_type=q.type, parent=q.parent, home=q.home, assisted=assigned[t] != q.home,
-                ready=q.ready, truck_out=s_ + (p.pick if q.type in ("DS", "GI") else q.duration)))
+                ready=q.ready, truck_out=s_ + (p.pick_of(q.home) if q.type in ("DS", "GI") else q.duration)))
         res.status = "CANCELLED" if nbrunner.cancelled() else "HEURISTIC"
         res.feasible = True
         res.objective = objective(inst, tasks, st, name)

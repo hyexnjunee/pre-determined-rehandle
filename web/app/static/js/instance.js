@@ -104,7 +104,7 @@ function renderEditor() {
         <div><label for="e-name">이름</label><input id="e-name" value="${esc(i.name || '')}"></div>
         <div><label for="e-id">ID</label><input id="e-id" value="${esc(i.id || '')}"></div>
         <div><label for="e-note">메모</label><input id="e-note" value="${esc(i.note || '')}"></div></div></div>
-      <div class="formsec"><h4>야드 · 시간 파라미터 <span class="note">초 단위 실데이터 값: t̂ 2.1 · 집기/놓기 58/92 · rehandle 118 · ρ 111</span></h4>
+      <div class="formsec"><h4>야드 · 시간 파라미터 <span class="note">초 단위 실데이터 값: t̂ 2.1 · 집기/놓기 58/92 · rehandle 118 · ρ 111. 실험 세트는 구간마다 크레인별 집기/놓기가 따로 들어 있음</span></h4>
         <div class="grid gauto">
           ${num('p-nbay', '야드 bay 수 N', b.n_bay, 'min="3" step="1"', `해측 TP 0 · 육측 TP ${b.n_bay + 1}`)}
           ${num('p-t_hat', 't̂ (bay 1칸 이동)', p.t_hat)}
@@ -113,6 +113,8 @@ function renderEditor() {
           ${num('p-rh', '제자리 rehandle 1개 ρ', p.rh_inplace)}
           ${num('p-rhh', 'rehandle 집기 + 놓기 (비우면 본 작업과 같음)', p.rh_handle ?? '')}
           ${num('p-ready', '기본 a (작업 가능 시각)', p.default_ready, 'min="0"')}
+          ${num('p-picksc', 'SC 본 작업 집기 (비우면 공통)', p.pick_sc ?? '')}${num('p-dropsc', 'SC 본 작업 놓기 (비우면 공통)', p.drop_sc ?? '')}
+          ${num('p-picklc', 'LC 본 작업 집기 (비우면 공통)', p.pick_lc ?? '')}${num('p-droplc', 'LC 본 작업 놓기 (비우면 공통)', p.drop_lc ?? '')}
           ${num('p-scinit', 'SC 시작 위치 (bay)', b.sc_init, 'min="0" placeholder="해측 TP 0"')}
           ${num('p-lcinit', 'LC 시작 위치 (bay)', b.lc_init, 'min="0" placeholder="육측 TP"')}
         </div></div>
@@ -126,6 +128,7 @@ function renderEditor() {
     b.n_bay = +v('p-nbay'); b.sc_init = v('p-scinit') === '' ? null : +v('p-scinit'); b.lc_init = v('p-lcinit') === '' ? null : +v('p-lcinit');
     p.t_hat = +v('p-t_hat'); p.safety_margin = +v('p-safety'); p.pick = +v('p-pick'); p.drop = +v('p-drop');
     p.rh_inplace = +v('p-rh'); p.rh_handle = v('p-rhh') === '' ? null : +v('p-rhh'); p.default_ready = +v('p-ready');
+    for (const [k, id] of [['pick_sc', 'p-picksc'], ['drop_sc', 'p-dropsc'], ['pick_lc', 'p-picklc'], ['drop_lc', 'p-droplc']]) p[k] = v(id) === '' ? null : +v(id);
     renderSummary(); renderValidation(); validateSoon();
   };
   $$('#e-name,#e-id,#e-note,[id^="p-"]', box).forEach(el => el.oninput = setP);

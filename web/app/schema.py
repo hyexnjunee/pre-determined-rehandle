@@ -74,9 +74,33 @@ class Params:
     rh_inplace: float = 3.0      # 같은 bay 안에서 옮기는 rehandle 1개 처리시간
     rh_handle: float | None = None   # 다른 bay 로 옮기는 rehandle 의 집기 + 놓기 합. None = 본 작업과 같음 (pick + drop)
 
+    # 크레인별 본 작업 집기 · 놓기 (2026-12-01). None = 공통 pick / drop.
+    # 실데이터 인스턴스는 구간마다 그 구간의 실제 기록에서 역산한 값을 넣는다 (SC = 양하 · 적하, LC = 반입 · 반출).
+    # rehandle · BK · ETD 의 Lambda 는 바뀌지 않는다 (공통 pick 그대로).
+    pick_sc: float | None = None
+    drop_sc: float | None = None
+    pick_lc: float | None = None
+    drop_lc: float | None = None
+
     def rh_h(self) -> float:
         """다른 bay 로 옮기는 rehandle 의 집기 + 놓기 합."""
         return float(self.pick + self.drop) if self.rh_handle is None else float(self.rh_handle)
+
+    def pick_of(self, crane: str) -> float:
+        """그 크레인 본 작업의 집기 시간 (양하 · 반입은 시작 + 이 값에 트럭 출발)."""
+        v = self.pick_sc if crane == "SC" else self.pick_lc
+        return float(self.pick if v is None else v)
+
+    def drop_of(self, crane: str) -> float:
+        v = self.drop_sc if crane == "SC" else self.drop_lc
+        return float(self.drop if v is None else v)
+
+    def h_of(self, crane: str) -> float:
+        """그 크레인 본 작업의 집기 + 놓기."""
+        return self.pick_of(crane) + self.drop_of(crane)
+
+    def by_crane(self) -> bool:
+        return any(v is not None for v in (self.pick_sc, self.drop_sc, self.pick_lc, self.drop_lc))
     default_ready: float = 0.0   # a 를 비웠을 때의 기본값
 
 
@@ -213,6 +237,9 @@ def validate(inst: Instance) -> dict[str, list[str]]:
         errors.append("제자리 rehandle 처리시간은 0 보다 커야 합니다.")
     if p.rh_handle is not None and p.rh_handle <= 0:
         errors.append("rehandle 집기 + 놓기 시간은 0 보다 커야 합니다 (비우면 본 작업과 같음).")
+    for nm, v in (("SC 집기", p.pick_sc), ("SC 놓기", p.drop_sc), ("LC 집기", p.pick_lc), ("LC 놓기", p.drop_lc)):
+        if v is not None and v <= 0:
+            errors.append(f"{nm} 시간은 0 보다 커야 합니다 (비우면 공통 값).")
 
     b = inst.block
     for nm, v in (("SC 시작 위치", b.sc_init), ("LC 시작 위치", b.lc_init)):

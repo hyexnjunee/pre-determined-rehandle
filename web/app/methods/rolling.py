@@ -446,7 +446,7 @@ class RollingMethod(Method):
                 task=k, crane=c, o=q.o, d=q.d, start=st, end=st + q.duration,
                 duration=q.duration, kind="RH" if q.type == "RH" else ("BK" if q.type == "BK" else "main"), job_type=q.type,
                 parent=q.parent, home=q.home, assisted=c != q.home, ready=q.ready, rh_time=q.rh_time,
-                truck_out=st + (p.pick if q.type in ("DS", "GI") else q.duration)))
+                truck_out=st + (p.pick_of(q.home) if q.type in ("DS", "GI") else q.duration)))
         res.crane_sequences = rseqs
         res.feasible = not errors
         res.status = "ROLLING" if res.feasible else "ERROR"

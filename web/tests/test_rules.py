@@ -40,6 +40,72 @@ class RulesTests(unittest.TestCase):
             else: self.assertEqual(v.duration,base[k].duration)
         self.assertEqual(Instance.from_dict(inst.to_dict()).params.rh_handle,0.5)
 
+    def test_pick_by_crane(self):
+        """크레인별 본 작업 집기 · 놓기 (2026-12-01): 비우면 예전과 같고, 주면 그 크레인의 본 작업만 달라진다 (rehandle · BK 는 그대로).
+        양하 · 반입 트럭 출발 = 시작 + 그 크레인의 집기. --mip 이면 노트북 세 개가 같은 값을 받아들이는지도 본다."""
+        from app.methods.rules import objective
+        inst=generate(seed=4,n_ds=2,n_ld=2,n_gi=2,n_go=2,rh_prob=1,rh_max=2,rh_move_prob=.7); p=inst.params
+        base,_,_=tasks_of(inst,True)
+        self.assertFalse(p.by_crane())
+        p.pick_sc,p.drop_sc,p.pick_lc,p.drop_lc=p.pick,p.drop,p.pick,p.drop
+        same,_,_=tasks_of(inst,True)
+        self.assertEqual({k:v.duration for k,v in base.items()},{k:v.duration for k,v in same.items()})
+        p.pick_sc,p.drop_sc,p.pick_lc,p.drop_lc=None,None,p.pick*3,p.drop*2.5
+        self.assertTrue(p.by_crane())
+        t,_,_=tasks_of(inst,True)
+        for k,v in t.items():
+            if v.type in ("GI","GO"): self.assertAlmostEqual(v.duration,abs(v.o-v.d)*p.t_hat+p.pick*3+p.drop*2.5)
+            else: self.assertEqual(v.duration,base[k].duration,k)
+        back=Instance.from_dict(inst.to_dict()).params
+        self.assertEqual((back.pick_sc,back.pick_lc,back.drop_lc),(None,p.pick*3,p.drop*2.5))
+        self.assertFalse(validate(inst)["errors"])
+        for m in (RuleLocalSearch(),AssistRule(),LonRemRule()):
+            r=self.solve(m,inst,objective="truck_wait",draw_notebook_figure=False)
+            self.assertTrue(r.feasible,r.error)
+            for e in r.schedule:
+                if e.kind=="main" and e.job_type=="GI": self.assertAlmostEqual(e.truck_out,e.start+p.pick*3)
+                if e.kind=="main" and e.job_type=="DS": self.assertAlmostEqual(e.truck_out,e.start+p.pick)
+        from app.registry import build_registry
+        reg=build_registry(str(Path(__file__).resolve().parents[2]/"model"))
+        ro=self.solve(reg["rolling_rule_ls"],inst,objective="truck_wait",time_limit=1,draw_notebook_figure=False)
+        self.assertTrue(ro.feasible,ro.error)
+        if not MIP: return
+        nbdir=str(Path(__file__).resolve().parents[2]/"model")
+        from app.methods.coop_swap import CoopSwap
+        opts=dict(objective="truck_wait",draw_notebook_figure=False,time_limit=20,threads=2)
+        fx=self.solve(RuleLocalSearch(),inst,objective="truck_wait",draw_notebook_figure=False,**NOHELP_FIXED)
+        ls=self.solve(RuleLocalSearch(),inst,objective="truck_wait",draw_notebook_figure=False)
+        co=self.solve(CoopRehandle(nbdir),inst,ld_lookahead_min=ls.metrics["ld_lookahead"]/60,**opts)
+        self.assertEqual(co.status,"OPTIMAL",co.error)
+        self.assertLessEqual(co.objective,ls.objective+1e-5)
+        for e in co.schedule:
+            if e.kind=="main" and e.job_type in ("GI","GO"): self.assertAlmostEqual(e.end-e.start,abs(e.o-e.d)*p.t_hat+p.pick*3+p.drop*2.5,places=4)
+            if e.kind=="main" and e.job_type=="GI": self.assertAlmostEqual(e.truck_out,e.start+p.pick*3,places=4)
+        ba=self.solve(BaselineRehandle(nbdir),inst,**opts)
+        self.assertEqual(ba.status,"OPTIMAL",ba.error)
+        base_ls=self.solve(LonRemRule(),inst,objective="truck_wait")
+        self.assertLessEqual(ba.objective,base_ls.objective+1e-5)
+        sw=self.solve(CoopSwap(nbdir),inst,ld_lookahead_min=ls.metrics["ld_lookahead"]/60,swap_window=0,**opts)
+        self.assertEqual(sw.status,"OPTIMAL",sw.error)
+        self.assertAlmostEqual(sw.objective,co.objective,places=4)
+        # 규칙 LS 스케줄을 협업 노트북에 고정해 넣으면 같은 목적값
+        import tempfile
+        from app import nbrunner as nb
+        adapter=CoopRehandle(nbdir)
+        with tempfile.NamedTemporaryFile(suffix=".log") as f,contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+            outcome=nb.execute_cells(adapter.build_cells(inst,dict(opts,ld_lookahead_min=ls.metrics["ld_lookahead"]/60),f.name)[:-1])
+            self.assertTrue(outcome.ok,outcome.error)
+            ns=outcome.namespace; model=ns["model"]
+            for e in ls.schedule:
+                ns["s"][e.task].LB=ns["s"][e.task].UB=e.start
+                if e.kind=="RH":
+                    for c in ns["cand"][e.task]: ns["x"][e.task,c].LB=ns["x"][e.task,c].UB=int(c==e.crane)
+            ns["makespan"].LB=ns["makespan"].UB=ls.makespan
+            model.Params.OutputFlag=0; model.Params.TimeLimit=10; model.optimize()
+            self.assertGreater(model.SolCount,0,model.Status)
+            self.assertAlmostEqual(model.ObjVal,ls.objective,places=5)
+            model.dispose()
+
     def test_random_feasibility(self):
         for seed in range(30):
             inst=generate(seed=seed,n_ds=2,n_ld=2,n_gi=2,n_go=3,rh_prob=.8,rh_move_prob=.7)
