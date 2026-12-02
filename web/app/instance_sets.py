@@ -291,6 +291,16 @@ SETS = {
         "specs": None, "files_only": True, "T": 5 * 3600.0, "tag": "scale", "current": True,
         "experiments": "E3 크기별 계산 시간 — 묶음(N)마다 모델별 계산 시간 · gap. 서버 일괄: bench_mip.py time --sets scale2026 --k all",
     },
+    # 리핸들 수 기준 (2026-12-02): scale2026 결과에서 최적 여부는 본 작업 수보다 리핸들 수가 갈랐다 → 리핸들 수를 고르게 맞춘 세트.
+    # make_scale_sets.py --by rehandles (Mac) → 서버로 rsync
+    "scale2026r": {
+        "title": "MIP 계산 시간 · 리핸들 수별 (scale2026r)",
+        "note": "리핸들 수가 늘면 MIP 계산 시간이 얼마나 늘어나는지 재는 세트. exp2026_5h 의 구간 10개(리핸들 밀도 1.84 ~ 0.24)를 시간 순으로 "
+                "앞에서부터 잘라 리핸들 수가 목표 R = 4, 8, …, 32 에 가장 가까운 가장 짧은 앞부분을 남겼다 (± 2개 안). 묶음 R04 · R08 … = 리핸들 목표. "
+                "같은 R 에서 본 작업 수 N 은 구간마다 다르다. 파라미터 · 도착 시각 · BK 는 원래 구간 그대로이고, 실제 기록과 비교하는 세트가 아니다.",
+        "specs": None, "files_only": True, "T": 5 * 3600.0, "tag": "scale", "current": True,
+        "experiments": "E3 리핸들 수별 계산 시간 — 묶음(R)마다 모델별 계산 시간 · gap. 서버 일괄: bench_mip.py time --sets scale2026r --k all --bk bk --models B,C,D",
+    },
     "rolling5h": {
         "title": "롤링 실험 세트 (5시간)",
         "note": "트럭 도착이 5시간에 고르게 퍼진 인스턴스. 균형 27개(SC·LC 부하 0.5/0.7/0.9 격자 × 시드 3) + 극단 16개(8가지 × 시드 2). "
@@ -458,6 +468,7 @@ def load_set(set_name: str, data_dir: str | None = None) -> dict:
         return {**d, **_show(set_name), "source": folder, "instances": insts}
     if SETS[set_name].get("files_only"):
         how = ("make_record_sets.py all" if set_name.startswith("exp2026")
+               else "make_scale_sets.py --by rehandles" if set_name == "scale2026r"
                else "make_scale_sets.py" if set_name.startswith("scale2026") else "make_real_sets.py")
         return {"set": set_name, **_show(set_name),
                 "note": SETS[set_name]["note"] + f" ⚠ 이 컴퓨터에는 인스턴스 파일이 없습니다 (Mac 에서 {how} → rsync, SERVER.md 8절).",

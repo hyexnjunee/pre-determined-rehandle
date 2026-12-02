@@ -259,7 +259,24 @@ cd ~/Pre-Determined_Rehandle && python3 web/experiments/bench_mip.py time --sets
 
 Mac 으로 가져오기: `rsync -av hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/experiments/out/mip_time_scale*.csv .`
 
-`exp2026_5h` 를 다시 만들면 `make_scale_sets.py` 도 다시 돌려 보낸다 (잘라 온 원본이 바뀌므로).
+**리핸들 수 기준 세트 scale2026r (2026-12-02)** — scale2026 결과에서 최적 여부는 본 작업 수보다 리핸들 수가 갈랐다 (web/README.md).
+리핸들 수를 목표 R = 4 ~ 32 로 맞춰 구간 10개에서 뽑은 76개. 서버에 tmux 가 없으므로 `nohup` 으로 띄운다 (ssh 가 끊겨도 계속 돈다).
+
+```bash
+# Mac — 만들기 → 서버로
+cd ~/workspace/2026/Pre-Determined_Rehandle && python3 web/experiments/make_scale_sets.py --by rehandles
+rsync -av --delete web/data/instance_sets/scale2026r hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/data/instance_sets/
+# 서버 — 협업 · 교환만 · 협업 + 교환, BK 포함만 (76 × 3 = 228번, 6 ~ 8시간)
+cd ~/Pre-Determined_Rehandle
+nohup python3 web/experiments/bench_mip.py time --sets scale2026r --k all --bk bk --models B,C,D \
+    --time-limit 300 --threads 16 --out web/experiments/out/mip_time_scale_r.csv --resume \
+    > web/experiments/out/mip_time_scale_r.log 2>&1 &
+tail -f web/experiments/out/mip_time_scale_r.log        # 진행 보기 (Ctrl+C 로 나와도 실험은 계속)
+# Mac 으로 가져오기
+scp "hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/experiments/out/mip_time_scale_r*" ~/workspace/2026/Pre-Determined_Rehandle/web/experiments/out/
+```
+
+`exp2026_5h` 를 다시 만들면 `make_scale_sets.py` 도 (`--by rehandles` 까지) 다시 돌려 보낸다 (잘라 온 원본이 바뀌므로).
 
 웹 실행 탭 "실험 세트" 의 "지금 실험" 줄에 exp2026 3시간 · 5시간이 보이고 3시간이 기본으로 열린다. 아래 명령은 모두 `--bk both` 가 기본이라
 한 번에 두 시뮬레이션을 돌린다 (시간 두 배). 하나만이면 `--bk bk` 또는 `--bk main`. 실험 MIP 키 (docs/experiment_mip_spec.html 2.2):

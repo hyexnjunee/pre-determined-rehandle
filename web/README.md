@@ -173,6 +173,19 @@ Mac 에서 `python3 experiments/make_record_sets.py all` 로 `data/instance_sets
 Mac 에서 `python3 web/experiments/make_scale_sets.py` 로 `data/instance_sets/scale2026/` 에 만들고(GitHub 제외), 서버는 rsync (SERVER.md 8.1절).
 서버 일괄: `python3 web/experiments/bench_mip.py time --sets scale2026 --k all --models A0,A,B,C,D --time-limit 900 --threads 16 --out web/experiments/out/mip_time_scale.csv`.
 
+### MIP 계산 시간 세트 scale2026r: 리핸들 수 기준 (2026-12-02)
+
+scale2026 결과(300초, 16 스레드)에서 최적해를 구하느냐는 본 작업 수보다 **리핸들 수**가 갈랐다. 이진 변수(담당 x · 끼워 넣을 자리 y)가 리핸들에만 붙기 때문이다.
+BK 포함 기준으로 협업 + 교환(D)은 리핸들 11개까지 전부 최적 · 12개부터 실패가 나오고 · 23개부터 전부 실패, 협업(B)은 16 · 18 · 27개, 교환만(C)은 29개까지 전부 최적이었다.
+그런데 scale2026 은 본 작업 수로 잘라서 리핸들 수가 고르지 않다 (경계인 11 ~ 22개가 적고, 31개 이상 7개 중 5개가 L2_01 한 구간).
+그래서 같은 자르기로 **리핸들 수가 목표 R = 4 · 8 · … · 32 에 가장 가까운 가장 짧은 앞부분**(± 2개 안)을 구간 10개
+(L2_03 · L2_01 · L3_10 · L2_04 · R_06 · L3_07 · L1_03 · L3_04 · Q_03 · R_10, 리핸들 밀도 1.84 ~ 0.24)에서 뽑은 76개를 따로 만들었다. 묶음 `R04` · `R08` … = 리핸들 목표.
+같은 R 에서 본 작업 수 N 이 구간마다 크게 달라(예: R ≈ 12 에서 N = 5 ~ 80) 리핸들 수와 본 작업 수의 효과를 나눠 볼 수 있다.
+Mac 에서 `python3 web/experiments/make_scale_sets.py --by rehandles` → `data/instance_sets/scale2026r/` (GitHub 제외) → 서버 rsync.
+서버 일괄(비교군 A0 · A 는 항상 몇 초 안에 풀리므로 빼고, BK 포함만):
+`python3 web/experiments/bench_mip.py time --sets scale2026r --k all --bk bk --models B,C,D --time-limit 300 --threads 16 --out web/experiments/out/mip_time_scale_r.csv`.
+보고서(`mip_time_report.py`)는 어떤 CSV 든 "최적해를 구한 리핸들 수" · "리핸들 수별 최적 / 전체" · 리핸들 수별 계산 시간 그림을 같이 만들고, scale2026r 은 구간 × 리핸들 목표 표로 보여 준다.
+
 ### 실데이터 실험 세트 real2026 (2026-11-06, 이제 참고용)
 
 `real2026_3h` · `real2026_5h` = 동원 2차 데이터에서 뽑은 52구간 (L1~L4 각 10, R 12). 정의로 만들 수 없고 파일로만 있다:

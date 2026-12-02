@@ -28,6 +28,11 @@ MIP 크기 · 계산 시간 측정 (실험할 MIP 4종 A~D)
   #    오래 걸리므로 tmux 안에서 돌린다 (ssh 가 끊기면 같이 죽는다). 멈췄으면 같은 명령에 --resume 을 붙여 이어서.
   #    끝나면 요약이 화면에 나오고 mip_time_scale_summary.csv · mip_time_scale_report.html 이 같이 생긴다. 돌리는 중이나 나중에 다시 만들려면:
   python experiments/bench_mip.py report --out experiments/out/mip_time_scale.csv
+
+  # 5) 리핸들 수별 계산 시간 (2026-12-02): scale2026r = 리핸들 수 목표 R = 4 ~ 32 로 자른 76개 (make_scale_sets.py --by rehandles)
+  #    4) 의 결과에서 최적 여부는 본 작업 수보다 리핸들 수가 갈랐다. 비교군 A0 · A 는 항상 풀리므로 뺀다. 서버에 tmux 가 없으면 nohup.
+  nohup python experiments/bench_mip.py time --sets scale2026r --k all --bk bk --models B,C,D --time-limit 300 --threads 16 \
+         --out experiments/out/mip_time_scale_r.csv --resume > experiments/out/mip_time_scale_r.log 2>&1 &
   #    (Gurobi 없는 컴퓨터에서는 python experiments/mip_time_report.py <CSV>)
 
 결과 파일 (--out, 인스턴스 하나가 끝날 때마다 다시 씀 → 돌리는 중에도 열어 볼 수 있음)
