@@ -25,6 +25,7 @@ MIP 크기 · 계산 시간 측정 (실험할 MIP 4종 A~D)
   # 4) 작업 수별 계산 시간 (2026-12-01): scale2026 세트 = 본 작업 N = 10 ~ 100 으로 자른 46개 (make_scale_sets.py)
   python experiments/bench_mip.py time --sets scale2026 --k all --bk bk --models A0,A,B,C,D --time-limit 900 --threads 16 \
          --out experiments/out/mip_time_scale.csv
+  #    오래 걸리므로 tmux 안에서 돌린다 (ssh 가 끊기면 같이 죽는다). 멈췄으면 같은 명령에 --resume 을 붙여 이어서.
   #    끝나면 요약이 화면에 나오고 mip_time_scale_summary.csv · mip_time_scale_report.html 이 같이 생긴다. 돌리는 중이나 나중에 다시 만들려면:
   python experiments/bench_mip.py report --out experiments/out/mip_time_scale.csv
   #    (Gurobi 없는 컴퓨터에서는 python experiments/mip_time_report.py <CSV>)
@@ -307,6 +308,32 @@ def cmd_time(args) -> None:
     insts = instances_for(args)
     ks = [None] if args.k == "all" else [int(v) for v in args.k.split(",")]
     hit_limit: set = set()
+    # 이어 돌리기 (2026-12-02): --resume 이면 --out 에 이미 있는 행(끝까지 푼 것)은 다시 풀지 않는다.
+    # --resume 없이 같은 --out 을 주면 예전 파일을 <이름>_prev_<시각>.csv 로 옮겨 두고 새로 시작한다 (덮어써서 잃지 않게).
+    done: set = set()
+    if os.path.exists(args.out):
+        if args.resume:
+            with open(args.out, encoding="utf-8-sig") as f:
+                rows = [r for r in csv.DictReader(f) if r.get("status") in ("OPTIMAL", "TIME_LIMIT", "INFEASIBLE")]
+
+            def other_limit(r) -> bool:
+                """시간 제한이 지금과 달랐던 행: 제한에 걸린 시각이 다르거나, 지금 제한보다 오래 걸려 푼 것 → 지금 제한으로 다시 푼다."""
+                try:
+                    t = float(r.get("time_s") or 0)
+                except ValueError:
+                    return True
+                return abs(t - args.time_limit) > 5 if r.get("status") == "TIME_LIMIT" else t > args.time_limit + 5
+            redo = [r for r in rows if other_limit(r)]
+            if redo:
+                rows = [r for r in rows if not other_limit(r)]
+                print(f"시간 제한이 달랐던 {len(redo)}건은 지금 제한({args.time_limit:g} s)으로 다시 풉니다.", flush=True)
+            done = {(r.get("instance"), r.get("bk") or "", str(r.get("k")), str(r.get("start")), r.get("model")) for r in rows}
+            hit_limit = {(r.get("instance"), r.get("bk") or "", int(float(r.get("start") or 0)), r.get("model")) for r in rows if r.get("status") == "TIME_LIMIT"}
+            print(f"이어 돌리기: {args.out} 에 끝난 것 {len(rows)}건 → 건너뜀", flush=True)
+        else:
+            keep = os.path.splitext(args.out)[0] + time.strftime("_prev_%Y%m%d_%H%M%S") + ".csv"
+            os.replace(args.out, keep)
+            print(f"예전 결과를 {keep} 로 옮겼습니다 (이어 돌리려면 --resume).", flush=True)
     for n, (name, bk, inst) in enumerate(insts):
         nmax = max(n_main(inst.seq_sc), n_main(inst.seq_lc))
         for k in ks:
@@ -321,6 +348,8 @@ def cmd_time(args) -> None:
                 subs = [(st, truncate(inst, k, st)) for st in starts]
             for st, sub in subs:
                 for mk in args.models.split(","):
+                    if (name, bk, "all" if k is None else str(k), str(st), mk) in done:
+                        continue
                     r = {"instance": name, "bk": bk, "n_bk": sub.num_blocked(), "k": "all" if k is None else k, "start": st, "model": mk,
                          "K": args.K if mk in ("C", "D") else 0}
                     if args.stop_after_limit and (name, bk, st, mk) in hit_limit:
@@ -344,7 +373,7 @@ def cmd_time(args) -> None:
                     rows.append(r)
                     print(json.dumps({k2: r.get(k2) for k2 in ("instance", "bk", "k", "start", "model", "n_tasks", "vars", "status", "time_s", "gap", "error")},
                                      ensure_ascii=False), flush=True)
-                write_rows(args.out, rows)
+                    write_rows(args.out, rows)
     write_rows(args.out, rows)
     print(f"\n결과 저장: {args.out} ({len(rows)}행)")
     cmd_report(args)
@@ -365,6 +394,7 @@ def main() -> None:
     ap.add_argument("--solver", choices=["gurobi", "highs"], default="gurobi")
     ap.add_argument("--fix-y", action="store_true", help="리핸들-원래 크레인 본 작업 순서 y 를 상수로 고정 (축소 실험)")
     ap.add_argument("--stop-after-limit", action="store_true", help="시간 제한에 걸리면 같은 구간의 더 큰 k 는 생략")
+    ap.add_argument("--resume", action="store_true", help="--out 에 이미 끝난 행은 건너뛰고 이어서 (time). 접속이 끊겨 멈췄을 때")
     ap.add_argument("--only", default="", help="쉼표로 구분한 인스턴스 파일 이름만")
     ap.add_argument("--limit", type=int, default=0, help="앞에서부터 인스턴스 몇 개만")
     ap.add_argument("--out", default=os.path.join(HERE, "out", "mip_bench.csv"))

@@ -247,6 +247,16 @@ python3 web/experiments/bench_mip.py report --out web/experiments/out/mip_time_s
 
 결과는 `--out` 의 CSV 한 개 (인스턴스 하나가 끝날 때마다 다시 씀), 웹 결과 보관함에는 들어가지 않는다. 한 번에 하나씩 순서대로 풀고 기본은 BK 포함 · 본 작업만 둘 다라
 46 × 2 × 모델 5개 = 460번이다. 큰 인스턴스는 시간 제한까지 가므로 `tmux` 안에서 돌리고, 먼저 `--bk bk --time-limit 300` 으로 한 번 훑어보는 편이 낫다.
+ssh 가 끊기면 실행도 같이 죽는다 (2026-12-02 에 89 / 460 에서 멈춤). 결과는 모델 하나가 끝날 때마다 저장되므로 같은 명령에 `--resume` 을 붙이면 끝난 것은 건너뛰고 이어서 푼다.
+`--resume` 없이 같은 `--out` 으로 다시 돌리면 예전 파일은 `<이름>_prev_<시각>.csv` 로 옮겨지고 처음부터 시작한다.
+
+```bash
+# 서버 — tmux 안에서 이어 돌리기 (나올 때 Ctrl-b d, 다시 볼 때 tmux attach -t mip)
+tmux new -s mip
+cd ~/Pre-Determined_Rehandle && python3 web/experiments/bench_mip.py time --sets scale2026 --k all --models A0,A,B,C,D \
+    --time-limit 900 --threads 16 --out web/experiments/out/mip_time_scale.csv --resume
+```
+
 Mac 으로 가져오기: `rsync -av hyeonjun@10.92.62.51:~/Pre-Determined_Rehandle/web/experiments/out/mip_time_scale*.csv .`
 
 `exp2026_5h` 를 다시 만들면 `make_scale_sets.py` 도 다시 돌려 보낸다 (잘라 온 원본이 바뀌므로).
