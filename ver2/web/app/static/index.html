@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rehandle 협업 스케줄링</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="#/run/1"><span class="brand-mark">POLAB</span><span class="brand-title">Rehandle<br>협업 스케줄링</span></a>
+    <nav class="nav" aria-label="메뉴">
+      <a href="#/run/1" data-nav="run">실행</a>
+      <a href="#/results" data-nav="results">결과 <span class="cnt" id="nav-runs"></span></a>
+      <a href="#/table" data-nav="table">논문 표</a>
+      <a href="#/instances" data-nav="instances">인스턴스 <span class="cnt" id="nav-insts"></span></a>
+    </nav>
+    <div class="side-foot">
+      <div><div class="h">서버</div><div id="side-jobs"><span class="dot"></span>쉬는 중</div></div>
+      <div><div class="h">모델</div><div id="side-models"></div></div>
+      <div><a href="/static/classic.html">예전 화면 열기</a></div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="banner" id="banner"><span id="banner-msg"></span><button class="btn sm y" id="banner-reload">새로고침</button></div>
+    <main class="page" id="page"><div class="empty"><span class="spinner"></span> 불러오는 중…</div></main>
+  </div>
+</div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

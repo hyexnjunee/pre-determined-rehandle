@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>휴리스틱 용어 대조: 반복 지역탐색 (ILS)</title>
+<style>
+:root{--ink:#111;--mute:#555;--rule:#000;--soft:#d9d9d9;--acc:#1F4E79;--red:#C00000;--bg:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:1040px;margin:0 auto;padding:44px 24px 80px}
+h1{font-size:28px;line-height:1.3;margin:0 0 6px}h2{font-size:20px;margin:44px 0 10px;padding-left:12px;border-left:10px solid #A9CCEE}
+.sub{color:var(--mute);margin:0 0 22px}
+.lede{font-size:17px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;border-top:2px solid var(--rule);border-bottom:1.5px solid var(--rule);margin:8px 0 6px}
+th{font-weight:600;text-align:left;border-bottom:1px solid var(--rule);padding:7px 9px;font-size:14.5px;vertical-align:bottom}
+td{padding:8px 9px;vertical-align:top;border-bottom:1px solid var(--soft);font-size:15px}tr:last-child td{border-bottom:0}
+td.t{font-weight:700;white-space:nowrap}td.e{color:var(--acc)}td.o{color:var(--mute);font-size:14px}
+.note{font-size:13.5px;color:var(--ink);margin:4px 0 0}.note i{margin-right:3px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:26px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+pre{margin:0;padding:14px 16px;border-top:2px solid var(--rule);border-bottom:1.5px solid var(--rule);font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-x:auto}
+pre b{color:var(--acc)}.cap{font-weight:700;font-size:14.5px;margin:0 0 6px}
+ol,ul{margin:6px 0 0;padding-left:22px}li{margin:5px 0}
+.say{border-left:4px solid var(--red);padding:6px 0 6px 14px;margin:10px 0;font-size:16.5px}
+a{color:var(--acc)}.src li{font-size:14.5px}
+.wrap{overflow-x:auto}
+</style></head><body><main>
+<h1>휴리스틱 용어 대조: 반복 지역탐색 (ILS)</h1>
+<p class="sub">2026-12-03 · 발표자료 15 ~ 23쪽의 용어 기준 · 코드 <code>web/app/methods/rule_ls.py</code>, <code>decoder.py</code></p>
+
+<p class="lede">우리 휴리스틱은 문헌의 <b>Iterated Local Search (ILS)</b> 와 구조가 같다. ILS는 초기해 생성 · 지역탐색 · 교란 · 수락 기준의 네 요소로 정의되고, 우리 코드는 네 요소를 모두 그대로 갖고 있다.</p>
+<p class="lede">예전 이름 "규칙 기반 지역탐색"은 코드의 내부 이름이고 문헌에 없는 말이다. 발표 · 논문에서는 <b>반복 지역탐색 (ILS)</b> 으로 부른다.</p>
+
+<h2>1. ILS의 틀과 우리 알고리즘</h2>
+<div class="two">
+<div><p class="cap">문헌의 ILS (Lourenço · Martin · Stützle)</p>
+<pre>s0  = <b>GenerateInitialSolution</b>
+s*  = <b>LocalSearch</b>(s0)
+repeat
+    s'  = <b>Perturbation</b>(s*, history)
+    s*' = <b>LocalSearch</b>(s')
+    s*  = <b>AcceptanceCriterion</b>(s*, s*', history)
+until termination condition</pre></div>
+<div><p class="cap">우리 알고리즘</p>
+<pre>s0  = 주어진 순서 · 협업 없음          <b>초기해 생성</b>
+s*  = 지역탐색(s0)                    <b>지역탐색</b>
+30회 또는 시간 제한까지 반복
+    s'  = s*에 무작위 이웃 연산 2번    <b>교란</b>
+    s*' = 지역탐색(s')                <b>지역탐색</b>
+    s*' 가 더 좋으면 s* = s*'         <b>수락 기준 (Better)</b>
+s* 를 제약 검사 후 출력</pre></div>
+</div>
+<p class="note"><i>Notes.</i> s* = 지금까지 찾은 가장 좋은 지역 최적해 (우리 용어로 최선해). 우리는 history(탐색 이력)를 쓰지 않는다.</p>
+
+<h2>2. 용어 대조표 (확정)</h2>
+<div class="wrap"><table>
+<tr><th style="width:11%">우리 용어</th><th style="width:21%">문헌의 용어</th><th>우리 알고리즘에서의 뜻</th><th style="width:15%">예전 표현</th></tr>
+<tr><td class="t">반복 지역탐색</td><td class="e">iterated local search (ILS) <sup>[1][2]</sup></td><td>알고리즘 전체의 이름</td><td class="o">규칙 기반 지역탐색, 규칙 LS</td></tr>
+<tr><td class="t">해</td><td class="e">candidate solution <sup>[2]</sup></td><td>야드 크레인별 작업 목록. 리핸들의 담당 · 자리와 본 작업의 순서가 들어 있고, 시작 시각은 없음</td><td class="o">목록, 작업 목록</td></tr>
+<tr><td class="t">일정</td><td class="e">schedule</td><td>작업별 시작 시각. 디코더의 출력</td><td class="o">–</td></tr>
+<tr><td class="t">디코더</td><td class="e">schedule generation scheme (SGS) <sup>[4]</sup></td><td>해 → 일정. 각 크레인 목록의 맨 앞 작업을 가장 이른 시작 시각에 차례로 배치</td><td class="o">계산</td></tr>
+<tr><td class="t">rollout</td><td class="e">rollout algorithm, base heuristic <sup>[3]</sup></td><td>두 크레인의 맨 앞 작업이 부딪힐 때, 각 경우를 탐욕 디코더(base heuristic)로 끝까지 배치해 보고 대기 합이 작은 쪽을 고름</td><td class="o">끝까지 채워 비교</td></tr>
+<tr><td class="t">대기 합</td><td class="e">evaluation function (= objective) <sup>[2]</sup></td><td>모든 외부트럭 · AGV 대기시간의 합. 해의 평가값</td><td class="o">디코더 값</td></tr>
+<tr><td class="t">이웃 연산</td><td class="e">move, neighborhood <sup>[2]</sup></td><td>해의 한 군데를 바꾸는 연산. 넘기기 · 되돌리기 · 순서 교환 (<i>K</i>칸 안)</td><td class="o">이동, 수</td></tr>
+<tr><td class="t">후보 연산</td><td class="e">neighbor</td><td>현재 해에 이웃 연산을 한 번 적용해 얻는 해</td><td class="o">후보</td></tr>
+<tr><td class="t">점수</td><td class="e">neighborhood pruning, candidate list <sup>[5]</sup></td><td>후보 연산의 근사 평가(이득 − 비용). 상위 <i>M</i>개만 디코더로 평가해 이웃을 줄임</td><td class="o">어림</td></tr>
+<tr><td class="t">디코더 평가</td><td class="e">(exact) evaluation</td><td>후보 연산을 적용한 해를 디코더로 풀어 대기 합을 계산</td><td class="o">정확 계산</td></tr>
+<tr><td class="t">지역탐색</td><td class="e">local search: iterative improvement, best improvement <sup>[2][5]</sup></td><td>평가한 후보 중 대기 합이 가장 많이 줄어드는 연산을 적용. 개선이 없을 때까지 반복</td><td class="o">탐색</td></tr>
+<tr><td class="t">지역 최적해</td><td class="e">local minimum (local optimum) <sup>[2]</sup></td><td>이웃 연산 한 번으로는 더 좋아지지 않는 해</td><td class="o">지역 최적</td></tr>
+<tr><td class="t">교란</td><td class="e">perturbation, perturbation strength <sup>[1]</sup></td><td>최선해에 무작위 이웃 연산 2번 (교란 강도 = 2). 나빠져도 적용</td><td class="o">흔들기</td></tr>
+<tr><td class="t">수락 기준</td><td class="e">acceptance criterion: Better <sup>[1]</sup></td><td>새 지역 최적해가 더 좋을 때만 최선해를 바꿈. 다음 교란은 항상 최선해에서 시작</td><td class="o">더 좋으면 기억</td></tr>
+<tr><td class="t">최선해</td><td class="e">incumbent (best-so-far) solution <sup>[2]</sup></td><td>지금까지 찾은 가장 좋은 해. 최적해라는 뜻이 아님</td><td class="o">가장 좋은 목록 · 해</td></tr>
+<tr><td class="t">종료 조건</td><td class="e">termination condition <sup>[1]</sup></td><td>교란 30회 또는 시간 제한 10초</td><td class="o">–</td></tr>
+</table></div>
+<p class="note"><i>Notes.</i> 넘기기 · 되돌리기 · 순서 교환은 이 문제에 맞춘 연산 이름이라 그대로 둔다. 영어로는 reassign(리핸들 담당 변경과 삽입 위치) · undo · swap within a window 정도로 설명하면 된다.</p>
+
+<h2>3. 문헌의 표준형과 다른 점</h2>
+<ol>
+<li><b>지역탐색이 보는 이웃이 줄어 있다.</b> 모든 후보를 평가하지 않고 점수 상위 <i>M</i> = 10개(개선이 없으면 30개까지)만 디코더로 평가한다. 문헌의 neighborhood pruning에 해당한다. 그래서 "지역 최적해"는 줄인 이웃 기준이고, 평가하지 않은 후보 중에 더 좋은 연산이 남아 있을 수 있다.</li>
+<li><b>교란이 지역탐색과 같은 이웃 연산을 쓴다.</b> 문헌은 지역탐색이 쉽게 되돌리지 못하는 교란을 권한다. 우리 교란은 무작위 이웃 연산 2번이라 지역탐색이 그대로 되돌릴 수 있다. 예제에서는 이 정도로도 772.6 → 702.6에 도달했다. 교란 강도를 키우거나 다른 종류의 교란을 쓰는 것은 실험하지 않았다.</li>
+<li><b>수락 기준 Better는 집중 쪽이다.</b> 문헌은 Better(개선만 수락)와 RW(항상 수락)를 양 끝으로 두고, 그 사이에서 집중과 분산의 균형을 조절한다고 설명한다. 우리는 Better만 쓴다.</li>
+<li><b>지역탐색을 두 단계로 한다.</b> 첫 지역탐색은 넘기기 · 되돌리기만 쓰고, 이어서 순서 교환을 더한다. 이웃을 단계적으로 넓히는 점은 variable neighborhood descent와 비슷하다. 다만 개선 뒤 첫 이웃으로 돌아가지 않으므로 VND라고 부르지는 않는다.</li>
+<li><b>디코더 안에 결정이 하나 있다.</b> 보통의 SGS는 계산만 하지만, 우리 디코더는 간섭하는 두 작업의 통과 순서를 rollout으로 고른다.</li>
+</ol>
+
+<h2>4. 한 문장 설명</h2>
+<p class="say">해를 야드 크레인별 작업 목록으로 표현하고 디코더로 일정을 계산하는 반복 지역탐색(ILS)이다. 지역탐색은 점수로 후보를 줄인 best improvement이고, 교란은 무작위 이웃 연산 2번, 수락 기준은 Better이다. 디코더는 간섭 순서를 rollout으로 정한다.</p>
+
+<h2>출처</h2>
+<ol class="src">
+<li>H. R. Lourenço, O. C. Martin, T. Stützle, "Iterated Local Search", Handbook of Metaheuristics (2003). 사전 공개본: <a href="https://arxiv.org/pdf/math/0102188v1">arXiv math/0102188</a>. ILS의 네 요소, 수락 기준 Better · RW · LSMC · Restart, 교란 강도.</li>
+<li>H. H. Hoos, T. Stützle, Stochastic Local Search: Foundations and Applications (2004). <a href="https://www.cs.ubc.ca/~hoos/SLS-Book/Sample-Pages/glossary.pdf">용어집</a> · <a href="https://www.cs.ubc.ca/~hoos/SLS-Book/Slides/sls-ils+vns.pdf">ILS · VND 강의자료</a>. candidate solution, neighbourhood, evaluation function, local minimum, incumbent candidate solution, pivoting rule.</li>
+<li>D. P. Bertsekas, J. N. Tsitsiklis, C. Wu, "Rollout Algorithms for Combinatorial Optimization", Journal of Heuristics 3 (1997), 245 ~ 262. <a href="https://www.mit.edu/~jnt/Papers/J066-97-rollout.pdf">PDF</a>.</li>
+<li>"Schedule generation schemes for the job-shop problem with sequence-dependent setup times: dominance properties and computational analysis". <a href="https://arxiv.org/pdf/cs/0606043">arXiv cs/0606043</a>. schedule generation scheme의 정의.</li>
+<li>Hoos &amp; Stützle, SLS 2장 강의자료. <a href="https://www.cs.ubc.ca/~hoos/Courses/Trento-07/ch2-slides.pdf">PDF</a>. neighbourhood pruning, candidate lists, best · first improvement, VND.</li>
+</ol>
+</main></body></html>

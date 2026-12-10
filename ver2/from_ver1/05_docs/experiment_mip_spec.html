@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실험 MIP와 계산 복잡도</title>
+<style>
+:root{--bg:#f6f8fa;--surface:#fff;--ink:#1c2430;--muted:#5b6675;--line:#d9dfe6;--grid:#e8ecf0;--accent:#0f6e8c;--soft:#e2f1f6;--warn:#a8561b;--warn-soft:#fbeede;
+--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--surface:#18212b;--ink:#e6ebf1;--muted:#9aa6b4;--line:#2b3744;--grid:#24303c;--accent:#5fb7d4;--soft:#17303b;--warn:#e0985a;--warn-soft:#33251a;
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500}}
+:root[data-theme="dark"]{--bg:#10161d;--surface:#18212b;--ink:#e6ebf1;--muted:#9aa6b4;--line:#2b3744;--grid:#24303c;--accent:#5fb7d4;--soft:#17303b;--warn:#e0985a;--warn-soft:#33251a;
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+.wrap{max-width:1060px;margin:0 auto;padding:32px 16px 80px;display:grid;grid-template-columns:180px minmax(0,1fr);gap:36px}
+header{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{font-size:26px;line-height:1.35;margin:0 0 6px}
+header p{margin:0;color:var(--muted)}
+nav{position:sticky;top:20px;align-self:start;font-size:13px}
+nav a{display:block;color:var(--muted);text-decoration:none;padding:4px 0 4px 10px;border-left:2px solid var(--line)}
+nav a:hover,nav a:focus-visible{color:var(--accent);border-left-color:var(--accent);outline:none}
+main{min-width:0}
+h2{font-size:20px;margin:44px 0 10px;padding-top:6px}
+h3{font-size:16px;margin:24px 0 8px}
+p,li{max-width:76ch}
+ul{padding-left:20px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:3px}
+.tw{overflow-x:auto;margin:10px 0 16px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--soft);font-weight:600}
+tr:last-child td{border-bottom:none}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.m{color:var(--muted);font-size:12px}
+.key{background:var(--soft);border-left:3px solid var(--accent);padding:10px 14px;margin:14px 0;border-radius:0 6px 6px 0}
+.note{background:var(--warn-soft);border-left:3px solid var(--warn);padding:10px 14px;margin:14px 0;border-radius:0 6px 6px 0}
+.formula{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 14px;overflow-x:auto;white-space:pre}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 14px 6px;margin:12px 0;position:relative}
+.chart h4{margin:0 0 2px;font-size:14px}
+.chart .sub{margin:0 0 8px;color:var(--muted);font-size:12.5px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:16px;height:2px;border-radius:1px}
+svg text{fill:var(--muted);font-size:11px;font-family:inherit}
+svg .lab{fill:var(--ink);font-size:11.5px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap}
+.tip b{font-size:13px}
+.tip i{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:5px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}nav{position:static;display:flex;flex-wrap:wrap;gap:2px 14px}nav a{border:none;padding:2px 0}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>실험할 MIP와 계산 복잡도</h1>
+<p>2026-11-24 · 입력 자료 <code>analysis/job_records/</code> · 측정 <code>analysis/mip_complexity/</code> · 스크립트 <code>web/experiments/bench_mip.py</code></p>
+</header>
+<nav aria-label="목차">
+<a href="#s1">1. 요약</a><a href="#s2">2. 데이터 → 입력</a><a href="#s3">3. 실험 MIP</a><a href="#s4">4. 문제 복잡도</a><a href="#s5">5. 모형 크기</a>
+<a href="#s6">6. 계산 시간</a><a href="#s7">7. 실험 계획 · 시간 예산</a><a href="#s8">8. 줄이는 방법</a><a href="#s9">9. 파일 · 재현</a>
+</nav>
+<main>
+
+<h2 id="s1">1. 요약</h2>
+<ul>
+<li><b>실험 MIP</b>: 보완 ver 노트북 하나로 네 가지를 만든다. A 비교군 · B 협업 · C 교환만 · D 협업+교환이고, 현재 운영 재현용으로 A0(리핸들을 처리시간에 합친 비교군)를 함께 둔다.</li>
+<li><b>정보 조건</b>: 세 가지다.
+  <ul>
+  <li>S0 정적: 모든 정보를 앎 (상한)</li>
+  <li>S1 롤링 H30</li>
+  <li>S2 롤링 데이터 기반: 작업은 실제 활성화 시각에 공개, 도착 시각은 DS 약 5분 · LD 약 2분 전 확정</li>
+  </ul></li>
+<li><b>목적</b>: Σ(c − q), 요청 → 차량 서비스 종료.</li>
+<li><b>모형 크기</b>: 작업 수의 제곱으로 는다. 3시간 실데이터 구간이 변수 약 2천 개, 10시간 세트는 5만 ~ 20만 개다.</li>
+<li><b>시간을 늘리는 것은 리핸들 수다.</b> 지원이 있는 모형(B · D)은 부분 문제의 리핸들이 하나 늘 때마다 풀이 시간이 약 1.7배가 된다. 본 작업 수의 영향은 작다. 지원이 없는 A · C 는 리핸들이 많아도 5초 안에 풀린다.</li>
+<li><b>정적 협업 MIP</b>: 작업 100개를 넘으면 15분 ~ 1시간 안에 최적을 증명하지 못한다 (서버 7건 중 6건, gap 4.7 ~ 90 %).</li>
+<li><b>롤링 재계획</b>: 평상시 1회 0.02 ~ 0.22 초다. 하지만 리핸들이 몰린 구간(L2)은 지금 설정(크레인별 12개)에서 재계획 대부분이 10초 제한에 걸릴 것으로 본다.</li>
+<li><b>시간 예산</b>: 전체 실험(정적 3시간 구간 + 롤링 S1 · S2 × 104구간 × 5모형)은 서버 16 스레드 순차로 약 20 ~ 27시간이다. 계획 범위를 8개로 줄이면 약 15 ~ 20시간 (7절).</li>
+</ul>
+
+<h2 id="s2">2. 데이터 → 모형 입력</h2>
+<p>블록 하나(홀수호기 = SC, 짝수호기 = LC)와 구간 [t₀, t₀+L) 하나가 인스턴스 하나다. <code>job_records_*.csv.gz</code> 의 검증 표본(<code>valid</code>)만 쓴다.</p>
+<div class="tw"><table><thead><tr><th>모형 입력</th><th>기호</th><th>출처 열</th><th>비고</th></tr></thead><tbody>
+<tr><td>크레인별 본 작업 순서</td><td>π<sub>v</sub></td><td><code>s_start</code> 순, 구간 안에서 시작한 작업</td><td>predetermined sequence</td></tr>
+<tr><td>작업 위치</td><td>bay</td><td><code>yard_bay</code></td><td></td></tr>
+<tr><td>리핸들 수 · 내려놓을 bay</td><td>R<sub>j</sub>, rh_d</td><td><code>rh_cnt</code>, <code>rehandle_records.to_bay</code> (<code>parent_chain_match</code>)</td><td>연결 안 되면 제자리 리핸들</td></tr>
+<tr><td>서비스 요청</td><td>q<sub>j</sub></td><td><code>q_request</code></td><td>목적함수 기준</td></tr>
+<tr><td>차량 준비(도착)</td><td>a<sub>j</sub></td><td>AGV <code>a_arrival</code> · 트럭 <code>q_request</code></td><td>트럭 도착은 미확정이라 요청으로 대신</td></tr>
+<tr><td>작업 공개</td><td>r<sub>j</sub></td><td><code>r_release</code></td><td>S2</td></tr>
+<tr><td>도착 시각 확정</td><td>t̂<sub>j</sub></td><td><code>a_known</code></td><td>S2 (DS QC 완료 · LD AGV 배정)</td></tr>
+<tr><td>크레인 시작 위치 · 준비 시각</td><td>L<sub>v</sub>, ready<sub>v</sub></td><td>구간 시작 전 마지막 작업의 도착 bay · <code>crane_end</code></td><td><code>CRANE_READY</code></td></tr>
+<tr><td>실제 성과</td><td></td><td><code>c_complete − q_request</code></td><td><code>meta.actual</code></td></tr>
+</tbody></table></div>
+<p class="m">예전 real2026 은 AGV 의 a 도 <code>REQ_DT</code>(= 야드 접근, 도착보다 약 35초 앞)였다. 레코드로 다시 만들면 AGV 는 실제 도착을 쓴다.</p>
+<div class="key"><b>실험 세트 exp2026 (2026-11-26)</b> — 위 규칙으로 만든 지금 실험용 세트. 바쁜 달 2026-07 ~ 09 에서 L1 적하 밀림 + LC 여유 9 · L2 적하 리핸들 집중 10 ·
+L3 둘 다 바쁨 10 · L4 평상시 10 · R 무작위 12, 한가한 달 2026-04 ~ 05 대조 Q 12 = 63구간 × 3시간 · 5시간. 3시간 중앙값 n = 34 · R = 12 · T = 51 (최대 59 · 58 · 96).
+웹 '실험 세트' 맨 앞 탭, 서버는 rsync (SERVER.md 8절). 만드는 법 <code>web/experiments/make_record_sets.py all</code>, 고른 기준 <code>analysis/exp_sets_2026/README.md</code>.</div>
+<div class="key"><b>데이터 한 벌 · 시뮬레이션 둘 (2026-11-26)</b> — exp2026 에는 <b>크레인을 쓸 수 없는 시간 BK</b> (모형 밖 크레인 이동: 본 작업에 안 붙은 AH · RH, BTB MO · MI) 가 실제 기록대로 들어 있다.
+정해진 순서의 실제 자리 · 실제 시작 이후 · 실제 처리시간 · 트럭 대기 없음 · 간섭 계산 안 함. 크레인 시간의 약 29 % (3h) · 30 ~ 33 % (5h).
+<b>모든 실험을 BK 포함 · 본 작업만 두 시뮬레이션으로 같이</b> (본 작업만 = BK 를 뺀 같은 인스턴스, 웹 '둘 다' · <code>--bk both</code>).
+협업 없음 일정이 실제 기록 대비 BK 포함 +6 % · 본 작업만 −26 %. 3시간 B 변수 중앙값 본 작업만 1,869 → BK 포함 2,563.</div>
+
+<h2 id="s3">3. 실험 MIP</h2>
+<h3>3.1 공통 식 (보완 ver 노트북, D 기준)</h3>
+<div class="formula">집합   V = {SC, LC},  M_v = 크레인 v 의 본 작업 (원래 위치 π),  R = 리핸들 (부모 p(r), 원래 크레인 h(r)),  T = M ∪ R
+       Θ = 서로 다른 크레인에 올 수 있고 작업 구간이 안전거리 안에서 겹치는 쌍,  S = 교환 가능 쌍 (같은 크레인, 거리 ≤ K)
+변수   x_rv 리핸들 담당 · y_ij 같은 크레인 순서 (리핸들이 낀 쌍) · z_ij 크레인 간 간섭 순서 · w_ij 본 작업 교환 · s_i ≥ 0 시작
+목적   min Σ_{j∈M} (c_j − q_j) + 0.001·C_max,   c_j = s_j + pick (DS·GI),  s_j + p_j (LD·GO)
+제약   (3) 할당  (4) 첫 이동  (5a)(5b) 본 작업 순서·교환  (6) 리핸들이 낀 쌍의 순서  (7)(8) 간섭 순서와 ETD
+       (9)(10) 시간창 a_i ≤ s_i ≤ b_i  (11) 리핸들 → 본 작업  (11′) 원래 크레인 리핸들은 직전 본 작업 뒤  (12) makespan</div>
+<p>노트북은 Σ(c<sub>j</sub> − a<sub>j</sub>)를 최소화한다. a · q 가 상수라 같은 해가 나오므로, 보고할 때 Σ(a<sub>j</sub> − q<sub>j</sub>)를 더한다.</p>
+
+<h3>3.2 네 가지와 재현용</h3>
+<div class="tw"><table><thead><tr><th>모형</th><th>리핸들 지원 x</th><th>교환 K</th><th>리핸들 표현</th><th>설정</th><th>보는 효과</th></tr></thead><tbody>
+<tr><td>A0 비교군(집계)</td><td>–</td><td>0</td><td>본 작업 처리시간에 포함</td><td>baseline 노트북</td><td>현재 운영 재현 (실제 기록 대비)</td></tr>
+<tr><td>A 비교군</td><td>원래 크레인 고정</td><td>0</td><td>분리</td><td><code>ALLOW_ASSIST=False, SWAP_WINDOW=0</code></td><td>기준</td></tr>
+<tr><td>B 협업</td><td>결정</td><td>0</td><td>분리</td><td><code>True, 0</code></td><td>리핸들 분담</td></tr>
+<tr><td>C 교환만</td><td>원래 크레인 고정</td><td>2</td><td>분리</td><td><code>False, 2</code></td><td>순서 교환</td></tr>
+<tr><td>D 협업+교환</td><td>결정</td><td>2</td><td>분리</td><td><code>True, 2</code></td><td>두 기능 결합</td></tr>
+</tbody></table></div>
+<p>A · B · C · D 는 같은 분리 표현이라 차이가 곧 기능의 효과다. A0 와 A 의 차이는 표현(ETD 계산) 차이라 따로 보고한다.</p>
+
+<h3>3.3 정보 조건</h3>
+<div class="tw"><table><thead><tr><th></th><th>계획에 들어오는 시점</th><th>본 작업 준비 a<sub>j</sub></th><th>적하 리핸들 가능</th><th>반출 리핸들 가능</th></tr></thead><tbody>
+<tr><td>S0 정적</td><td>처음부터 전부</td><td>실제 값</td><td>a<sub>p(r)</sub> − 30분</td><td>q<sub>p(r)</sub></td></tr>
+<tr><td>S1 롤링 H30</td><td>AGV a<sub>j</sub> − 30분 · 트럭 q<sub>j</sub></td><td>공개 때부터 실제 값</td><td>a<sub>p(r)</sub> − 30분</td><td>q<sub>p(r)</sub></td></tr>
+<tr><td>S2 롤링 데이터</td><td>AGV r<sub>j</sub> · 트럭 q<sub>j</sub></td><td>t̂<sub>j</sub> 전 추정 ã<sub>j</sub>, t̂<sub>j</sub> 에 실제 값</td><td>r<sub>p(r)</sub></td><td>q<sub>p(r)</sub></td></tr>
+</tbody></table></div>
+<ul>
+<li>S2 의 추정 ã<sub>j</sub> = max(지금, r<sub>j</sub> + 유형별 공개 → 도착 중앙값). 중앙값은 DS 69분 · LD 52분이다. 민감도로 ã<sub>j</sub> = 지금(낙관)도 본다.</li>
+<li>롤링 공통 설정은 현재 기본값 그대로다: 새 정보마다 재계획, 크레인별 앞 12개, 동결은 다음 1개 · 5분, 재계획 1회 10초, 전체 900초.</li>
+</ul>
+
+<h3>3.4 코드에서 바꿀 것 (① 2026-11-26 함, ② ~ ⑤ 아직)</h3>
+<div class="tw"><table><thead><tr><th></th><th>내용</th><th>위치</th></tr></thead><tbody>
+<tr><td>①</td><td><b>함 (2026-11-26)</b>: 레코드 → 실험 세트 <b>exp2026</b> (바쁜 달 2026-07 ~ 09 51구간 + 한가한 달 대조 12구간, 3h · 5h 126개). 작업마다 q · a · r · t̂ 는 Job 스키마 대신 <code>meta.timing</code> 에 저장 (모형 변경 없음)</td><td><code>web/experiments/make_record_sets.py</code></td></tr>
+<tr><td>②</td><td>적하 차량 준비를 인계 시점 기준으로 바꾼다: s<sub>j</sub> + p<sub>j</sub> − drop ≥ a<sub>j</sub>. 실기록 LD 29 %가 AGV 도착 전에 시작한다. 반출은 지금처럼 s ≥ q (실기록 100 % 요청 뒤 시작)</td><td>노트북 (9), 옵션 <code>HANDOVER_READY</code></td></tr>
+<tr><td>③</td><td>S2: 작업 공개와 도착 확정을 두 단계로 나누고, 적하 리핸들은 r<sub>p(r)</sub> 부터 가능하게 한다</td><td><code>app/methods/rolling.py</code></td></tr>
+<tr><td>④</td><td>결과에 Σ(c − q), 외부트럭 p95 · 최대를 남긴다</td><td><code>finalize</code>, <code>run_rolling.py</code></td></tr>
+<tr><td>⑤</td><td>재계획 1회마다 시간 · 상태 · 변수 수를 기록한다 (지금은 합계뿐)</td><td><code>rolling.py</code> metrics</td></tr>
+</tbody></table></div>
+
+<h2 id="s4">4. 문제 자체의 복잡도</h2>
+<ul>
+<li><b>NP-hard 로 알려진 가까운 문제</b>: 두 크레인 · 정해진 컨테이너 순서 · 총비용 최소화는 binary NP-hard 다. 최대비용 최소화는 다항 시간에 풀린다 [Briskorn 2021].</li>
+<li><b>다항 시간에 풀리는 하위 문제</b>: 작업 할당과 순서가 정해진 뒤 크레인 우선순위만 정하는 문제는 강다항 시간에 풀린다 [Briskorn &amp; Angeloudis 2016]. 우리 모형의 z(간섭 순서)가 이 부분이다.</li>
+<li><b>우리 문제에 더해지는 결정</b>: 리핸들 담당 x (2<sup>R</sup> 가지), 지원 크레인 작업 사이 삽입 위치 y, 본 작업 교환 w.
+6절의 측정에서도 시간을 늘리는 것은 이 결정(리핸들 수)이었다. 그래서 다항 알고리즘을 기대하기는 어렵다. 다만 우리 모형의 NP-hard 증명은 하지 않았다.</li>
+</ul>
+
+<h2 id="s5">5. 모형 크기</h2>
+<p>227개 인스턴스 × 5개 모형을 만들어 셌다. 풀지는 않았다 (<code>mip_size.csv</code>).</p>
+<div class="tw"><table><thead><tr><th>변수</th><th>개수</th><th>이진변수 중 비중 (B)</th></tr></thead><tbody>
+<tr><td>x 리핸들 담당</td><td>2R (B · D), R (A · C)</td><td class="n">0.4 %</td></tr>
+<tr><td>y 리핸들이 낀 순서</td><td>R(R − 1) + 2Rn (B · D, 모든 모형에서 정확히 일치)</td><td class="n">54 %</td></tr>
+<tr><td>z 간섭 순서</td><td>2|Θ| ≈ 0.36 ~ 0.51 T²</td><td class="n">45 %</td></tr>
+<tr><td>w 교환</td><td>≈ nK (K = 2 에서 1.9n)</td><td class="n">C · D 에서 0.6 ~ 1.2 %</td></tr>
+<tr><td>A0 (집계)</td><td>z 만, 크레인 간 본 작업 쌍 ≤ n<sub>SC</sub> · n<sub>LC</sub></td><td></td></tr>
+</tbody></table></div>
+<p>제약은 변수의 1.8 ~ 2.2배, 비영 계수는 변수의 7 ~ 8배다. Big-M 이 horizon (3시간 구간 약 2만 초) 하나라 LP 완화가 약하다. 세트별 중앙값:</p>
+<div class="tw"><table><thead><tr><th class="">세트</th><th class="n">개수</th><th class="n">본 작업 n</th><th class="n">리핸들 R</th><th class="n">작업 T</th><th class="n">A0 변수</th><th class="n">A 변수</th><th class="n">B 변수</th><th class="n">D 변수</th><th class="n">B 제약</th></tr></thead><tbody><tr><td class="">real2026_3h</td><td class="n">52</td><td class="n">30</td><td class="n">15</td><td class="n">48</td><td class="n">100</td><td class="n">1,046</td><td class="n">2,016</td><td class="n">2,072</td><td class="n">4,296</td></tr><tr><td class="">real2026_5h</td><td class="n">52</td><td class="n">51</td><td class="n">20</td><td class="n">78</td><td class="n">228</td><td class="n">2,179</td><td class="n">4,126</td><td class="n">4,237</td><td class="n">8,078</td></tr><tr><td class="">rolling5h</td><td class="n">43</td><td class="n">73</td><td class="n">40</td><td class="n">112</td><td class="n">1,502</td><td class="n">7,690</td><td class="n">13,773</td><td class="n">13,913</td><td class="n">27,046</td></tr><tr><td class="">rolling10h</td><td class="n">44</td><td class="n">147</td><td class="n">76</td><td class="n">226</td><td class="n">6,339</td><td class="n">29,086</td><td class="n">53,438</td><td class="n">53,726</td><td class="n">104,100</td></tr><tr><td class="">loading10h</td><td class="n">36</td><td class="n">136</td><td class="n">88</td><td class="n">228</td><td class="n">4,982</td><td class="n">30,148</td><td class="n">58,274</td><td class="n">58,540</td><td class="n">115,575</td></tr></tbody></table></div>
+
+<h2 id="s6">6. 계산 시간</h2>
+<h3>6.1 서버 (Gurobi 16 스레드, <code>results/runs/</code>, 2026-10-29 ~ 11-02)</h3>
+<p><b>정적</b> (목적 트럭 대기 합)</p>
+<div class="tw"><table><thead><tr><th>인스턴스</th><th class="n">n / R</th><th class="n">A0 변수</th><th class="n">A0 시간</th><th class="n">B 변수</th><th class="n">B 시간</th><th class="n">B gap</th></tr></thead><tbody>
+<tr><td>5h SC 과부하 · LC 한가 #1</td><td class="n">74 / 30</td><td class="n">1,197</td><td class="n">0.2 초</td><td class="n">10,173</td><td class="n">9.5 초</td><td class="n">최적</td></tr>
+<tr><td>5h 적하 RH 폭증 #2</td><td class="n">73 / 95</td><td class="n">1,834</td><td class="n">1.3 초</td><td class="n">41,981</td><td class="n">900 초 제한</td><td class="n">86.9 %</td></tr>
+<tr><td>5h 둘 다 과부하 #2</td><td class="n">109 / 66</td><td class="n">3,218</td><td class="n">1.9 초</td><td class="n">34,102</td><td class="n">900 초 제한</td><td class="n">76.8 %</td></tr>
+<tr><td>10h 적하 70 % · SC 0.9 #2</td><td class="n">143 / 81</td><td class="n">5,152</td><td class="n">0.8 초</td><td class="n">54,009</td><td class="n">3,600 초 제한</td><td class="n">4.7 %</td></tr>
+<tr><td>10h 균형 SC 0.9 · LC 0.5 #1</td><td class="n">151 / 77</td><td class="n">6,322</td><td class="n">131 초</td><td class="n">55,611</td><td class="n">900 초 제한</td><td class="n">20.6 %</td></tr>
+<tr><td>10h 육측도 바쁨 #1</td><td class="n">171 / 111</td><td class="n">8,022</td><td class="n">3.3 초</td><td class="n">91,213</td><td class="n">900 초 제한</td><td class="n">49.3 %</td></tr>
+<tr><td>10h 대규모 1.0 #1</td><td class="n">210 / 107</td><td class="n">12,583</td><td class="n">300 초 제한 (16.3 %)</td><td class="n">106,014</td><td class="n">900 초 제한</td><td class="n">90.1 %</td></tr>
+</tbody></table></div>
+<p><b>롤링 협업 B</b> (새 정보마다, 크레인별 12개)</p>
+<div class="tw"><table><thead><tr><th>인스턴스</th><th class="n">재계획</th><th class="n">1회 평균</th><th class="n">1회 제한 도달</th><th class="n">1회 제한</th></tr></thead><tbody>
+<tr><td>5h SC 과부하 · LC 한가 #1</td><td class="n">61</td><td class="n">0.02 초</td><td class="n">0 %</td><td class="n">60 초</td></tr>
+<tr><td>10h 균형 SC 0.9 · LC 0.5 #1</td><td class="n">144</td><td class="n">0.08 초</td><td class="n">0 %</td><td class="n">10 초</td></tr>
+<tr><td>10h 육측도 바쁨 #1 (AGV 30 · 60 · 75분)</td><td class="n">159 ~ 166</td><td class="n">0.12 ~ 0.22 초</td><td class="n">0 %</td><td class="n">10 초</td></tr>
+<tr><td>5h 적하 RH 폭증 #2</td><td class="n">64</td><td class="n">11.9 초</td><td class="n">28 %</td><td class="n">60 초</td></tr>
+<tr><td>5h 둘 다 과부하 #2</td><td class="n">96</td><td class="n">9.4 초</td><td class="n">56 % (전체 900 초 소진)</td><td class="n">60 초</td></tr>
+<tr><td>10h 과부하 1.15 #2 (두 번)</td><td class="n">354 ~ 403</td><td class="n">2.2 ~ 2.6 초</td><td class="n">25 ~ 33 % (빠른 규칙 37 ~ 39번)</td><td class="n">10 초</td></tr>
+</tbody></table></div>
+<p class="m">롤링 비교군(A0)은 모든 경우 재계획 1회 0.03 초 이하이고 전부 최적이었다.</p>
+
+<h3>6.2 부분 문제 (이 작업 공간, Gurobi 14 크기 제한판 · 1 스레드)</h3>
+<p>real2026_3h 52개 구간에서 크레인별 같은 위치부터 k개(2 ~ 8) 본 작업과 그 리핸들만 잘라 A ~ D 로 풀었다. 롤링 재계획 1회와 같은 꼴이다.
+풀린 문제는 3,418개다. 변수 · 제약이 2,000개를 넘는 99개(주로 B · D 의 큰 문제)는 크기 제한판이라 풀지 못했다.
+그래서 아래 B · D 값은 실제보다 낙관적이다.</p>
+<div class="chart" id="c1">
+<h4>리핸들 수에 따른 풀이 시간 (상위 10 %, 로그 눈금)</h4>
+<p class="sub">x 축 = 부분 문제 안의 리핸들 수. 속이 빈 점 = 표본 5개 미만. 60초를 넘으면 60초로 표시</p>
+<div class="legend" id="c1leg"></div>
+<svg id="c1svg" role="img" aria-label="리핸들 수에 따른 모형별 풀이 시간 상위 10% 선 그래프" width="100%" height="300"></svg>
+<div class="tip" id="c1tip"></div>
+</div>
+<p>같은 값을 표로 (상위 10 % 풀이 시간, 괄호 = 문제 수):</p>
+<div class="tw"><table><thead><tr><th class="">리핸들 수</th><th class="n">A 비교군</th><th class="n">B 협업</th><th class="n">C 교환만</th><th class="n">D 협업+교환</th></tr></thead><tbody><tr><td class="">0</td><td class="n">0.01 초 미만 <span class="m">(296)</span></td><td class="n">0.01 초 미만 <span class="m">(296)</span></td><td class="n">0.01 초 미만 <span class="m">(296)</span></td><td class="n">0.01 초 미만 <span class="m">(296)</span></td></tr><tr><td class="">1–4</td><td class="n">0.01 초 미만 <span class="m">(347)</span></td><td class="n">0.02 초 <span class="m">(347)</span></td><td class="n">0.01 초 미만 <span class="m">(347)</span></td><td class="n">0.04 초 <span class="m">(347)</span></td></tr><tr><td class="">5–9</td><td class="n">0.01 초 미만 <span class="m">(152)</span></td><td class="n">0.24 초 <span class="m">(152)</span></td><td class="n">0.06 초 <span class="m">(152)</span></td><td class="n">1.4 초 <span class="m">(152)</span></td></tr><tr><td class="">10–14</td><td class="n">0.04 초 <span class="m">(45)</span></td><td class="n">1.9 초 <span class="m">(37)</span></td><td class="n">0.19 초 <span class="m">(45)</span></td><td class="n">8.5 초 <span class="m">(35)</span></td></tr><tr><td class="">15 이상</td><td class="n">0.18 초 <span class="m">(36)</span></td><td class="n">49 초 <span class="m">(3)</span></td><td class="n">2.0 초 <span class="m">(35)</span></td><td class="n">21 초 <span class="m">(2)</span></td></tr></tbody></table></div>
+<div class="key">B · D 는 리핸들 수에 따라 시간이 기하급수로 늘고, 본 작업 수의 영향은 작다.<br>
+<span class="m">B: log₁₀(초) = -3.11 + 0.008·n + 0.223·R (391개), D: log₁₀(초) = -3.16 + 0.052·n + 0.228·R (388개) — 리핸들 1개당 약 1.7배.</span><br>
+A · C (지원 없음)는 리핸들 15개 이상이어도 상위 10 %가 2초 이하였다.</div>
+<p>구간 종류별 (상위 10 % 풀이 시간 · 10초 넘은 비율):</p>
+<div class="tw"><table><thead><tr><th class="">구간 종류</th><th class="n">A (p90 · 10초 초과)</th><th class="n">B</th><th class="n">C</th><th class="n">D</th></tr></thead><tbody><tr><td class="">L1 적하 밀림 · LC 여유</td><td class="n">0.01 초 미만 · 0.0 %</td><td class="n">0.04 초 · 0.0 %</td><td class="n">0.02 초 · 0.0 %</td><td class="n">0.06 초 · 0.0 %</td></tr><tr><td class="">L2 적하 리핸들 집중</td><td class="n">0.07 초 · 0.0 %</td><td class="n">1.6 초 · 3.6 %</td><td class="n">0.24 초 · 0.0 %</td><td class="n">3.4 초 · 7.3 %</td></tr><tr><td class="">L3 둘 다 바쁨</td><td class="n">0.02 초 · 0.0 %</td><td class="n">0.24 초 · 0.9 %</td><td class="n">0.08 초 · 0.0 %</td><td class="n">1.3 초 · 4.4 %</td></tr><tr><td class="">L4 평상시</td><td class="n">0.01 초 미만 · 0.0 %</td><td class="n">0.01 초 미만 · 0.0 %</td><td class="n">0.01 초 미만 · 0.0 %</td><td class="n">0.04 초 · 0.0 %</td></tr><tr><td class="">R 무작위</td><td class="n">0.01 초 미만 · 0.0 %</td><td class="n">0.04 초 · 0.0 %</td><td class="n">0.02 초 · 0.0 %</td><td class="n">0.08 초 · 0.0 %</td></tr></tbody></table></div>
+
+<h3>6.3 롤링 계획 범위 안의 리핸들 수</h3>
+<p>real2026 구간에서 크레인별 앞 k개를 계획할 때 그 안에 들어오는 리핸들 수다. 위 측정으로 보면 B · D 는 리핸들 15개를 넘으면 1 스레드로 10초를 넘기 쉽다.</p>
+<div class="tw"><table><thead><tr><th class="">크레인별 계획 작업</th><th class="n">3h 리핸들 중앙값</th><th class="n">3h p90</th><th class="n">3h 15개 초과</th><th class="n">5h 중앙값</th><th class="n">5h p90</th><th class="n">5h 15개 초과</th><th class="n">L2 구간 15개 초과</th></tr></thead><tbody><tr><td class="">6개</td><td class="n">3</td><td class="n">12</td><td class="n">6.3 %</td><td class="n">3</td><td class="n">12</td><td class="n">5.5 %</td><td class="n">32.4 %</td></tr><tr><td class="">8개</td><td class="n">4</td><td class="n">16</td><td class="n">10.2 %</td><td class="n">4</td><td class="n">16</td><td class="n">10.7 %</td><td class="n">56.4 %</td></tr><tr><td class="">12개</td><td class="n">6</td><td class="n">23</td><td class="n">17.2 %</td><td class="n">6</td><td class="n">25</td><td class="n">19.6 %</td><td class="n">84.8 %</td></tr></tbody></table></div>
+<div class="note">지금 설정(크레인별 12개)에서는 3시간 · 5시간 구간 재계획의 17 ~ 20 %, L2(적하 리핸들 집중) 구간은 대부분이 리핸들 15개를 넘는다.
+실제 롤링은 진행 · 동결된 작업이 빠지고, 16 스레드에 직전 계획 초기해가 있어 이 부분 문제보다 쉽다.
+서버의 10h 육측도 바쁨 #1 은 이 식의 예측보다 약 18배 빨랐다. 그래도 L2 형 구간은 서버에서도 제한 도달이 잦을 것으로 본다 (서버 5h 적하 RH 폭증 #2 = 28 %).</div>
+
+<h2 id="s7">7. 실험 계획과 시간 예산 (서버 16 스레드, 순차 기준 추정)</h2>
+<div class="tw"><table><thead><tr><th>실험</th><th>범위</th><th class="n">실행 수</th><th>가정</th><th class="n">예상</th></tr></thead><tbody>
+<tr><td>E1 정적 S0</td><td><b>exp2026_3h 63</b> × BK 포함 · 본 작업만 × A0 · A · B · C · D, 1회 600초</td><td class="n">630</td><td>A0 · A · C 대부분 1분 안. B · D 는 리핸들 ≤ 10 (26개) 1분 안, 11 ~ 20 (21개) 1 ~ 600초, &gt; 20 (16개) 제한 도달</td><td class="n">6 ~ 14 시간</td></tr>
+<tr><td>E2 롤링 S1</td><td><b>exp2026_3h · 5h 126</b> × BK 포함 · 본 작업만 × A0 · A · B · C · D</td><td class="n">1,260</td><td>재계획 ≈ 본 작업 수 (모형당 약 5,600번). B · D 는 재계획의 약 20 %가 10초 제한, 나머지 0.2초</td><td class="n">6 ~ 8 시간</td></tr>
+<tr><td>E2 롤링 S2</td><td>같음 (③ 구현 뒤)</td><td class="n">630</td><td>재계획 ≈ 본 작업 + AGV 도착 확정 (모형당 약 9,000번)</td><td class="n">10 ~ 12 시간</td></tr>
+<tr><td>E3 크기별 측정</td><td><code>bench_mip.py time</code>, 3h × k 6 · 8 · 12 × 구간 2 × A ~ D, 1회 60초</td><td class="n">약 1,250</td><td>재계획 크기 그대로, 실제 Gurobi 로 6.2절을 다시 잰다</td><td class="n">약 3 시간</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>합계</b>: 약 25 ~ 37시간 (exp2026, 2026-11-26 다시 어림. real2026 기준은 20 ~ 27시간). 롤링 B · D 의 계획 범위를 크레인별 8개로 줄이면, 제한 도달 재계획이 약 10 %로 줄어 E2 가 8 ~ 9시간 정도로 준다.</li>
+<li><code>run_rolling.py --workers</code> 로 나눠 돌리면 벽시계 시간은 더 준다. 단 한 실행의 스레드를 줄이면 1회 풀이도 느려진다.</li>
+<li>먼저 E3 와 E1 의 L4 · R 몇 개로 이 예산을 확인한 뒤 나머지를 돌리는 순서를 권한다.</li>
+</ul>
+
+<h2 id="s8">8. 계산을 줄이는 방법 (검토 후보)</h2>
+<ol>
+<li><b>y 고정 (해집합이 바뀌지 않음)</b>
+  <ul>
+  <li>리핸들 r 과 원래 크레인 본 작업 i 의 순서는, r 을 원래 크레인이 할 때 (5)(11)(11′) 로 이미 정해진다.</li>
+  <li>다른 크레인이 r 을 할 때는 (6) 이 꺼진다. 그래서 y<sub>ri</sub> 를 상수로 둬도 해집합이 같다.</li>
+  <li>A · C 는 y 전부가 이런 쌍이다 (이진변수의 약 55 %).</li>
+  <li>가장 어려웠던 부분 문제 4개로 시험해 보니 3개는 빨라지고 1개는 느려졌다. 목적값은 같았다. 서버에서 더 확인이 필요하다 (<code>bench_mip.py --fix-y</code>).</li>
+  </ul>
+<div class="tw"><table><thead><tr><th class="">부분 문제</th><th class="n">그대로</th><th class="n">y 고정</th><th class="n">목적값 (그대로)</th><th class="n">목적값 (y 고정)</th></tr></thead><tbody><tr><td class="">L2_02 · k=3 · B</td><td class="n">60 초 초과</td><td class="n">120 초 제한</td><td class="n">5,967.2</td><td class="n">5,967.2</td></tr><tr><td class="">L3_02 · k=8 · D</td><td class="n">120 초 제한</td><td class="n">49 초</td><td class="n">13,369.7</td><td class="n">13,369.7</td></tr><tr><td class="">L3_10 · k=4 · D</td><td class="n">60 초 초과</td><td class="n">40 초</td><td class="n">6,417.2</td><td class="n">6,417.2</td></tr><tr><td class="">L3_10 · k=5 · B</td><td class="n">120 초 제한</td><td class="n">60 초 초과</td><td class="n">12,971.8</td><td class="n">12,647.9</td></tr></tbody></table></div></li>
+<li><b>계획 범위 · 리핸들 상한</b>: 롤링 재계획에 넣는 리핸들 수를 15개 안팎으로 제한한다 (크레인별 8개 또는 리핸들 상한). 6.3절 기준으로 제한 도달이 절반 가까이 준다.</li>
+<li><b>지원 삽입 범위 제한 (근사)</b>: 지원 크레인 쪽 본 작업 중 r 의 가능 시간대와 겹치는 몇 개 사이에만 넣게 한다. 그러면 y 가 O(R² + Rn) 에서 O(R·폭)으로 준다.</li>
+<li><b>쌍별 Big-M</b>: horizon 하나 대신 쌍마다 b<sub>i</sub> + p<sub>i</sub> + t<sub>ij</sub> − a<sub>j</sub> 를 쓴다. 휴리스틱 해로 시간창을 조이면 LP 완화가 강해진다.</li>
+<li><b>휴리스틱 초기해</b>: 규칙 LS 해를 MIP 시작해로 쓴다 (롤링은 이미 직전 계획을 씀).</li>
+<li><b>정적 실험의 범위</b>: 3시간 구간까지만 최적 증명을 기대하고, 더 긴 구간은 "찾은 해 + 하한(gap)"으로 보고한다.</li>
+</ol>
+
+<h2 id="s9">9. 파일 · 재현</h2>
+<ul>
+<li><code>model/experiment_mip_spec.md</code> — 이 문서의 글 버전 (프로젝트 문서와 같음)</li>
+<li><code>web/experiments/bench_mip.py</code> — <code>size</code>(크기만), <code>time</code>(부분 문제 · 전체 문제 풀이), <code>--fix-y</code>, <code>--solver highs</code></li>
+<li><code>analysis/mip_complexity/</code> — <code>mip_size.csv</code> · <code>time_gurobi_k.csv</code> · <code>rolling_window_rehandles.csv</code> · <code>server_runs.csv</code> · <code>fix_y_trial.csv</code> · <code>make_report.py</code>(이 페이지 생성)</li>
+</ul>
+<p class="m">참고 문헌<br>
+D. Briskorn, P. Angeloudis (2016). Scheduling co-operating stacking cranes with predetermined container sequences. Discrete Applied Mathematics 201, 70–85.<br>
+D. Briskorn (2021). Routing two stacking cranes with predetermined container sequences. Journal of Scheduling 24, 367–380.</p>
+</main>
+</div>
+<script>
+(function(){
+  const data = {"A": [{"bin": "0", "n": 296, "p50": 0.0, "p90": 0.001, "gt10": 0.0}, {"bin": "1–4", "n": 347, "p50": 0.001, "p90": 0.001, "gt10": 0.0}, {"bin": "5–9", "n": 152, "p50": 0.002, "p90": 0.007900000000000006, "gt10": 0.0}, {"bin": "10–14", "n": 45, "p50": 0.009, "p90": 0.0426, "gt10": 0.0}, {"bin": "15 이상", "n": 36, "p50": 0.027999999999999997, "p90": 0.185, "gt10": 0.0}], "B": [{"bin": "0", "n": 296, "p50": 0.0, "p90": 0.0, "gt10": 0.0}, {"bin": "1–4", "n": 347, "p50": 0.002, "p90": 0.019, "gt10": 0.0}, {"bin": "5–9", "n": 152, "p50": 0.0315, "p90": 0.2447, "gt10": 0.0}, {"bin": "10–14", "n": 37, "p50": 0.134, "p90": 1.8975999999999997, "gt10": 5.4}, {"bin": "15 이상", "n": 3, "p50": 3.182, "p90": 49.436400000000006, "gt10": 33.3}], "C": [{"bin": "0", "n": 296, "p50": 0.001, "p90": 0.003, "gt10": 0.0}, {"bin": "1–4", "n": 347, "p50": 0.002, "p90": 0.009, "gt10": 0.0}, {"bin": "5–9", "n": 152, "p50": 0.008, "p90": 0.056900000000000006, "gt10": 0.0}, {"bin": "10–14", "n": 45, "p50": 0.023, "p90": 0.1942, "gt10": 0.0}, {"bin": "15 이상", "n": 35, "p50": 0.115, "p90": 2.0070000000000006, "gt10": 0.0}], "D": [{"bin": "0", "n": 296, "p50": 0.001, "p90": 0.003, "gt10": 0.0}, {"bin": "1–4", "n": 347, "p50": 0.005, "p90": 0.042400000000000035, "gt10": 0.0}, {"bin": "5–9", "n": 152, "p50": 0.078, "p90": 1.3519000000000005, "gt10": 2.0}, {"bin": "10–14", "n": 35, "p50": 0.412, "p90": 8.456800000000012, "gt10": 11.4}, {"bin": "15 이상", "n": 2, "p50": 16.9195, "p90": 21.1863, "gt10": 100.0}]};
+  const models = [["A","A 비교군","--s1"],["B","B 협업","--s2"],["C","C 교환만","--s3"],["D","D 협업+교환","--s4"]];
+  const bins = data.A.map(p => p.bin);
+  const svg = document.getElementById("c1svg"), tip = document.getElementById("c1tip"), box = document.getElementById("c1");
+  const leg = document.getElementById("c1leg");
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  models.forEach(([k, name, v]) => {
+    const s = document.createElement("span"); const i = document.createElement("i");
+    i.style.background = `var(${v})`; s.appendChild(i); s.appendChild(document.createTextNode(name)); leg.appendChild(s);
+  });
+  const NS = "http://www.w3.org/2000/svg";
+  function el(t, a, p){ const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
+  function draw(){
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const W = svg.clientWidth || 700, H = 300, L = 62, Rm = 92, T = 12, B = 34;
+    const lo = Math.log10(0.001), hi = Math.log10(60);
+    const x = i => L + (W - L - Rm) * (i / (bins.length - 1));
+    const y = v => T + (H - T - B) * (1 - (Math.log10(Math.max(0.001, Math.min(60, v))) - lo) / (hi - lo));
+    [0.001, 0.01, 0.1, 1, 10, 60].forEach(t => {
+      el("line", {x1: L, x2: W - Rm, y1: y(t), y2: y(t), stroke: css("--grid"), "stroke-width": 1});
+      const tx = el("text", {x: L - 8, y: y(t) + 4, "text-anchor": "end"});
+      tx.textContent = t >= 1 ? t + "초" : t + "초";
+    });
+    bins.forEach((b, i) => { const tx = el("text", {x: x(i), y: H - 12, "text-anchor": "middle"}); tx.textContent = b; });
+    const xl = el("text", {x: (L + W - Rm) / 2, y: H - 0, "text-anchor": "middle"}); xl.textContent = "부분 문제 안의 리핸들 수";
+    const ends = [];
+    models.forEach(([k, name, v]) => {
+      const pts = data[k].map((p, i) => ({...p, i})).filter(p => p.p90 !== null);
+      const d = pts.map((p, j) => (j ? "L" : "M") + x(p.i) + " " + y(p.p90)).join(" ");
+      el("path", {d, fill: "none", stroke: css(v), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"});
+      pts.forEach(p => {
+        const c = el("circle", {cx: x(p.i), cy: y(p.p90), r: 4.5, fill: p.n < 5 ? css("--surface") : css(v), stroke: p.n < 5 ? css(v) : css("--surface"), "stroke-width": 2, tabindex: 0});
+        const show = ev => {
+          tip.replaceChildren();
+          const b = document.createElement("b"); b.textContent = p.p90 >= 60 ? "60초 초과" : (p.p90 < 0.01 ? "0.01초 미만" : p.p90.toFixed(p.p90 < 1 ? 2 : 1) + "초");
+          const line1 = document.createElement("div"); const ik = document.createElement("i"); ik.style.background = css(v);
+          line1.appendChild(ik); line1.appendChild(b); line1.appendChild(document.createTextNode(" 상위 10 % · " + name));
+          const line2 = document.createElement("div"); line2.textContent = "리핸들 " + p.bin + " · 문제 " + p.n + "개 · 10초 초과 " + p.gt10 + " %";
+          tip.appendChild(line1); tip.appendChild(line2); tip.style.display = "block";
+          const r = box.getBoundingClientRect(), cr = c.getBoundingClientRect();
+          let lx = cr.left - r.left + 12, ly = cr.top - r.top - 10;
+          if (lx + 230 > r.width) lx = cr.left - r.left - 230;
+          tip.style.left = lx + "px"; tip.style.top = ly + "px";
+        };
+        c.addEventListener("pointerenter", show); c.addEventListener("focus", show);
+        c.addEventListener("pointerleave", () => tip.style.display = "none"); c.addEventListener("blur", () => tip.style.display = "none");
+      });
+      const last = pts[pts.length - 1];
+      ends.push({y: y(last.p90), name, v, x: x(last.i)});
+    });
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    ends.forEach(e => {
+      el("line", {x1: e.x + 8, x2: e.x + 18, y1: e.y, y2: e.y, stroke: css(e.v), "stroke-width": 2});
+      const t = el("text", {x: e.x + 22, y: e.y + 4, class: "lab"}); t.textContent = e.name;
+    });
+  }
+  draw();
+  window.addEventListener("resize", draw);
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+})();
+</script>
+</body>
+</html>

@@ -9,35 +9,55 @@ __pycache__/
 .webref.tgz
 
 # 원본 데이터 (동원 CSV) — 필요하면 rsync 로 따로 (SERVER.md 6절)
-/data/
+/ver1/data/
 
 # 분석 산출물: 웹이 읽는 추천 구간 표만 올림 (시간대별 원자료 hour_windows_all.csv 는 제외)
-/analysis/*
-!/analysis/instance_candidates/
-/analysis/instance_candidates/out/
-/analysis/instance_candidates/hour_windows_all.csv
+/ver1/analysis/*
+!/ver1/analysis/instance_candidates/
+/ver1/analysis/instance_candidates/out/
+/ver1/analysis/instance_candidates/hour_windows_all.csv
 
 # 웹 실행 결과 · 토큰 · 캐시는 서버에만 (실험 세트는 올림)
-/web/data/runs/*
-!/web/data/runs/.gitkeep
-/web/data/instances/*
-!/web/data/instances/.gitkeep
-/web/data/realcache/
-/web/data/.access_token
-/web/data/server.log
-/web/data/server.pid
-/web/experiments/out/
+/ver1/web/data/runs/*
+!/ver1/web/data/runs/.gitkeep
+/ver1/web/data/instances/*
+!/ver1/web/data/instances/.gitkeep
+/ver1/web/data/realcache/
+/ver1/web/data/.access_token
+/ver1/web/data/server.log
+/ver1/web/data/server.pid
+/ver1/web/experiments/out/
 
 # 서버 실험 결과는 results/ 로 골라서 올림 (deploy/push_results.sh: run.json · 실험 표만, 그림 · 실데이터 실행은 뺌)
-/results/**/*.png
-/results/**/instances/
+/ver1/results/**/*.png
+/ver1/results/**/instances/
 
 # 실데이터 실험 세트 (동원 2차 데이터 파생, web/experiments/make_real_sets.py) — 서버에는 rsync 로만
-/web/data/instance_sets/real2026*/
-/web/data/instance_sets/exp2026*/
-/web/data/instance_sets/scale2026*/
+/ver1/web/data/instance_sets/real2026*/
+/ver1/web/data/instance_sets/exp2026*/
+/ver1/web/data/instance_sets/scale2026*/
 
 # 큰 산출물 · 맨 위의 분석 보고서 html
 *.pdf
 *.pptx
-/*.html
+/ver1/*.html
+
+# ---- 2026-12-10: 폴더를 ver1 / ver2 로 나눈 뒤 경로를 ver1/ 기준으로 고침 (예전 파일: .gitignore.bak_20261210) ----
+# 예전 실험 세트는 전부 올리지 않는다 (합성 세트 포함). ver2 의 새 합성 세트 ver2/data/ 는 올린다
+/ver1/web/data/instance_sets/
+/ver2/from_ver1/01_inputs/
+/ver2/from_ver1/04_results/
+# ver2 실험 결과는 서버에서 만들어 따로 가져온다
+/ver2/results/
+/ver2/*.html
+.gitignore.bak_*
+# ver2 웹: 실행 결과 · 저장 인스턴스 · 토큰은 올리지 않는다
+/ver2/web/data/runs/*
+!/ver2/web/data/runs/.gitkeep
+/ver2/web/data/instances/*
+!/ver2/web/data/instances/.gitkeep
+/ver2/web/data/.access_token
+/ver2/web/data/server.log
+/ver2/web/data/server.pid
+# 미공개 논문 원고: 올릴지 정할 때까지 제외 (올리려면 이 줄을 지운다)
+/ver2/Cooperative_Rehandling/

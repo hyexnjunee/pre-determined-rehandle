@@ -1,0 +1,5 @@
+# ver1 의 .gitignore 방침을 따름: 동원 데이터에서 파생된 실험 세트는 git 에 올리지 않는다
+/from_ver1/01_inputs/instance_sets/
+__pycache__/
+*.pyc
+.DS_Store

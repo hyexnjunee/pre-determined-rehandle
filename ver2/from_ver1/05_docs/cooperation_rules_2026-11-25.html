@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>협업 규칙 정립</title><style>
+:root{--bg:#f6f8fa;--surface:#fff;--ink:#1c2430;--muted:#5b6675;--line:#d9dfe6;--accent:#0f6e8c;--soft:#e2f1f6;--warn:#a8561b;--warn-soft:#fbeede;
+--main:#cfe0f5;--main-ink:#1f4f8a;--rh:#e9edf2;--rh-ink:#4a5563;--as:#f6d7c6;--as-ink:#9a3d12;--as-line:#d8632e;--gap:#ffffff;--good:#1d7a52}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--surface:#18212b;--ink:#e6ebf1;--muted:#9aa6b4;--line:#2b3744;--accent:#5fb7d4;--soft:#17303b;--warn:#e0985a;--warn-soft:#33251a;
+--main:#21395a;--main-ink:#b9d3f3;--rh:#2a333e;--rh-ink:#b5c0cc;--as:#4a2a1b;--as-ink:#f3c3a6;--as-line:#e07a48;--gap:#18212b;--good:#5cc596}}
+:root[data-theme="dark"]{--bg:#10161d;--surface:#18212b;--ink:#e6ebf1;--muted:#9aa6b4;--line:#2b3744;--accent:#5fb7d4;--soft:#17303b;--warn:#e0985a;--warn-soft:#33251a;
+--main:#21395a;--main-ink:#b9d3f3;--rh:#2a333e;--rh-ink:#b5c0cc;--as:#4a2a1b;--as-ink:#f3c3a6;--as-line:#e07a48;--gap:#18212b;--good:#5cc596}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 16px 80px;display:grid;grid-template-columns:176px minmax(0,1fr);gap:36px}
+header{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{font-size:27px;line-height:1.35;margin:0 0 6px}header p{margin:0;color:var(--muted)}
+nav{position:sticky;top:20px;align-self:start;font-size:13px}
+nav a{display:block;color:var(--muted);text-decoration:none;padding:4px 0 4px 10px;border-left:2px solid var(--line)}
+nav a:hover,nav a:focus-visible{color:var(--accent);border-left-color:var(--accent);outline:none}
+main{min-width:0}h2{font-size:20px;margin:46px 0 10px;padding-top:6px}h3{font-size:16px;margin:24px 0 8px}
+p,li{max-width:76ch}ul,ol{padding-left:20px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:3px}
+.lead{font-size:17px;line-height:1.7;max-width:70ch}
+.tw{overflow-x:auto;margin:10px 0 16px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--soft);font-weight:600}tr:last-child td{border-bottom:none}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.key{background:var(--soft);border-left:3px solid var(--accent);padding:10px 14px;margin:14px 0;border-radius:0 6px 6px 0}
+.note{background:var(--warn-soft);border-left:3px solid var(--warn);padding:10px 14px;margin:14px 0;border-radius:0 6px 6px 0}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:12px 0}
+.fig svg{display:block;margin:4px 0 8px}
+.pair{display:grid;grid-template-columns:1fr;gap:4px}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--muted);margin:2px 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:inline-block;width:16px;height:11px;border-radius:2px}
+svg .ft{fill:var(--ink);font-size:12.5px;font-weight:600}svg .ln{fill:var(--muted);font-size:12px;font-weight:600}
+svg .base{stroke:var(--line)}svg .m{fill:var(--main)}svg .m-t{fill:var(--main-ink)}
+svg .h{fill:var(--rh)}svg .h-t{fill:var(--rh-ink)}svg .x{fill:var(--as);stroke:var(--as-line);stroke-width:1.5}svg .x-t{fill:var(--as-ink)}
+svg .w{fill:none;stroke:var(--line);stroke-dasharray:3 3}svg .w-t{fill:var(--muted)}
+svg .bt{font-size:11.5px;font-weight:600}svg .arr{stroke:var(--good);stroke-width:2}svg .ahp{fill:var(--good)}
+svg .at{fill:var(--good);font-size:11.5px;font-weight:600}svg .mk{stroke:var(--muted);stroke-dasharray:2 3}svg .mt{fill:var(--muted);font-size:10.5px}
+svg .fb{fill:var(--soft);stroke:var(--accent);stroke-width:1}svg .fbt{fill:var(--ink);font-size:12.5px;font-weight:700}svg .fbd{fill:var(--muted);font-size:10.5px}
+svg .loop{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:4 3}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}nav{position:static;display:flex;flex-wrap:wrap;gap:2px 14px}nav a{border:none;padding:2px 0}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.q{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:10px 14px;margin:16px 0 8px}
+.q .who{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.ans{margin:8px 0 6px}
+.verdict{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 7px;margin-right:6px;background:var(--soft);color:var(--accent)}
+.rule{border-left:3px solid var(--accent);background:var(--soft);padding:8px 12px;margin:10px 0;border-radius:0 6px 6px 0}
+.rule b{color:var(--ink)}
+.formula{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 14px;overflow-x:auto;white-space:pre;margin:8px 0}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.mini{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 10px 4px;position:relative}
+.mini h4{margin:0 0 2px;font-size:13px}
+.mini svg text{fill:var(--muted);font-size:10.5px}
+.mini .band{fill:var(--warn-soft)}
+.mini .ln{stroke:var(--s1,#2a78d6);stroke-width:2;fill:none}
+.mini .dot{fill:var(--s1,#2a78d6);stroke:var(--surface);stroke-width:1.5}
+.mini .grid{stroke:var(--line)}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+tr.hl td{background:var(--warn-soft)}
+tr.calm td{background:var(--soft)}
+.m{color:var(--muted);font-size:12.5px}
+code{overflow-wrap:anywhere;word-break:break-all}
+:root{--s1:#2a78d6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#3987e5}}
+:root[data-theme="dark"]{--s1:#3987e5}
+@media(max-width:700px){.grid4{grid-template-columns:1fr}}
+</style></head><body>
+<div class="wrap">
+<header>
+<h1>협업 규칙 정립 — 논의 답변과 연구 자료</h1>
+<p>2026-11-25 · 대상: 규칙 기반 지역탐색(RBLS)과 협업 MIP 의 지원 · 교환 규칙 · 관련 자료 <code>docs/rule_ls_algorithm.html</code>, <code>docs/experiment_mip_spec.html</code></p>
+</header>
+<nav aria-label="목차">
+<a href="#s0">요약</a><a href="#s1">1. 빈 시간 지원</a><a href="#s2">2. 자기 트럭 대기 판단</a><a href="#s3">3. 데이터: 바쁜 시기</a>
+<a href="#s4">4. 여러 리핸들 나누기</a><a href="#s5">5. 순서 교환 규칙</a><a href="#s6">규칙 세트 v1</a><a href="#s7">검증 실험</a><a href="#s8">근거 파일</a>
+</nav>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs></svg>
+
+<h2 id="s0">요약</h2>
+<ul>
+<li><b>규칙의 기준은 하나</b>: 전체 트럭 대기를 줄이면 지원 · 교환을 한다. "빈 시간이면 무조건", "간섭이 없을 때만" 같은 조건은 기준이 아니라 비용 계산의 일부로 넣는다 (1절).</li>
+<li><b>미리 해 두는 것의 가치를 모형에 넣는다</b>: 적하 리핸들은 원래 크레인도 미리(사전 굴착 · BTB) 할 수 있게 하고, 도착 시각을 늦게 아는 조건에서는 미리 끝내 둔 것을 기대 이득으로 센다 (1-3).</li>
+<li><b>데이터가 연구 주제를 뒷받침한다</b>: 2026년 7 ~ 9월 적하가 4 ~ 5만 건으로 늘자, 적하 리핸들율 1.3 % → 4.4 ~ 11.4 %, 해측 BTB 는 적하 1천 건당 227 → 38 건, 사전 AH 리드타임 13 ~ 20시간 → 5 ~ 8시간 (3절).</li>
+<li><b>여러 리핸들은 앞부분을 돕는 크레인, 나머지와 본 작업은 원래 크레인</b>이 한다. 몇 개를 넘길지는 "더 일찍 끝내는 쪽"으로 정한다 (4절).</li>
+<li><b>교환은 "어차피 기다리는 시간 메우기"가 원리</b>다. 지원과 함께 쓸 때 두 크레인이 병렬로 일하게 되어 효과가 커진다 (5절).</li>
+</ul>
+
+<!-- ===================================================== 1 -->
+<h2 id="s1">1. 빈 시간에 돕는 것</h2>
+
+<div class="q"><div class="who">의견 1-1</div>빈 시간이 이동 시간보다 짧으면 돕는 크레인의 본 작업이 밀린다. 그러면 도와서 얻는 이득을 중점으로 볼지, 본 작업이 안 밀리게 하는 것으로 볼지?</div>
+<div class="ans"><span class="verdict">답</span>둘 중 하나를 고르는 문제가 아니라 <b>전체 대기로 저울질</b>하는 것을 기본으로 하고, "안 밀리게"는 비교용 변형으로 두는 것을 권합니다.</div>
+<ul>
+<li><b>기본 (소프트)</b>: 지원으로 줄어드는 대기(원래 크레인 쪽) − 늘어나는 대기(돕는 크레인 쪽, 뒤로 전파 포함)가 양수면 돕는다. 지금 협업 MIP 의 목적과 같다.</li>
+<li><b>변형 (하드)</b>: 돕는 크레인의 본 작업은 1초도 밀리면 안 된다 (no-delay). 현장 설명은 쉽지만, 조금 밀리고 크게 당기는 해를 버린다.</li>
+<li><b>절충 (상한)</b>: 돕는 크레인의 트럭 한 대당 추가 대기 ≤ X분.</li>
+</ul>
+<div class="rule"><b>규칙 1-1</b> 기본은 순이득(전체 대기 감소) &gt; 0 이면 지원. 하드 · 상한은 실험 변형으로 두고 결과를 비교해, "조금 밀려도 되는가"를 데이터로 답한다.</div>
+
+<div class="q"><div class="who">의견 1-2</div>공간 간섭은 어차피 ETD 로 숫자로 계산되니, 간섭이 없을 때만 돕는다는 건 무리다.</div>
+<div class="ans"><span class="verdict">동의</span>맞습니다. 간섭은 거르는 조건이 아니라 <b>비용</b>입니다.</div>
+<ul>
+<li>MIP 와 RBLS 디코더는 ETD(크레인 사이 최소 시간 간격)로 간섭 때문에 늦어지는 시간을 이미 계산한다. 간섭이 있어도 늦어지는 시간이 이득보다 작으면 돕는 것이 맞다.</li>
+<li>보완할 곳은 RBLS 의 <b>빠른 점수(어림)</b>다. 지금은 후보를 고를 때 간섭을 무시하고, 상위 후보만 디코더로 정확히 계산한다. 간섭이 잦은 구간(적하 bay 가 해측이라 LC 가 SC 근처로 가야 하는 경우)에서는 좋은 후보가 순위에서 밀릴 수 있다.</li>
+</ul>
+<div class="rule"><b>규칙 1-2</b> 간섭은 ETD 로 계산한 지연을 비용에 더한다. RBLS 점수에도 "돕는 크레인 경로에 상대 크레인이 있으면 ETD 대기 어림"을 넣는다 (코드 보완 과제).</div>
+
+<div class="q"><div class="who">의견 1-3</div>부모 작업이 자기 트럭 도착을 기다리는 중이면 이득 0 은 맞다. 그런데 미리 해 줘서 본 작업의 대기가 주는 것은 어떻게 반영하나? 본 작업이 안 밀린다고 미리 안 하는 건 손해다 (적하의 BTB 작업과 같은 것).</div>
+<div class="ans"><span class="verdict">동의, 두 가지를 바꿔야 함</span>지금 모형에서 "미리 하는 가치"가 덜 잡히는 이유가 두 군데 있습니다.</div>
+<ol>
+<li><b>원래 크레인은 미리 못 하게 막혀 있다</b>. 제약 11′(<code>HOME_RH_FIXED</code>) 때문에 원래 크레인의 리핸들은 직전 본 작업 뒤 ~ 본 작업 전에만 할 수 있다. 그래서 현실의 사전 굴착 · BTB(원래 크레인이 몇 시간 전에 미리 하는 일)를 모형이 못 만든다.
+<div class="fig"><div class="legend"><span><i style="background:var(--main)"></i>본 작업</span><span><i style="background:var(--rh)"></i>원래 크레인이 하는 리핸들</span><span><i style="background:var(--as);outline:1.5px solid var(--as-line)"></i>반대편이 맡은 리핸들</span></div><svg viewBox="0 0 640 124" width="100%" role="img" aria-label="원래 크레인(SC)이 LD3 의 리핸들을 빈 시간에 미리 (사전 굴착 · BTB 와 같은 일). 지금 모형은 11′ 때문에 못 함"><text x="0" y="14" class="ft">원래 크레인(SC)이 LD3 의 리핸들을 빈 시간에 미리 (사전 굴착 · BTB 와 같은 일). 지금 모형은 11′ 때문에 못 함</text><text x="0" y="55.0" class="ln">SC</text><line x1="40" x2="634" y1="68" y2="68" class="base"/><text x="0" y="105.0" class="ln">LC</text><line x1="40" x2="634" y1="118" y2="118" class="base"/><rect x="40.0" y="38" width="106.7" height="26" rx="3" class="m"/><text x="93.3" y="55.0" text-anchor="middle" class="bt m-t">DS1</text><rect x="148.7" y="38" width="60.1" height="26" rx="3" class="h"/><text x="178.7" y="55.0" text-anchor="middle" class="bt h-t">r1</text><rect x="210.8" y="38" width="60.1" height="26" rx="3" class="h"/><text x="240.8" y="55.0" text-anchor="middle" class="bt h-t">r2</text><rect x="319.5" y="38" width="122.2" height="26" rx="3" class="m"/><text x="380.6" y="55.0" text-anchor="middle" class="bt m-t">DS2</text><rect x="474.7" y="38" width="122.2" height="26" rx="3" class="m"/><text x="535.8" y="55.0" text-anchor="middle" class="bt m-t">LD3</text><rect x="40.0" y="88" width="122.2" height="26" rx="3" class="m"/><text x="101.1" y="105.0" text-anchor="middle" class="bt m-t">GI1</text><rect x="195.3" y="88" width="122.2" height="26" rx="3" class="m"/><text x="256.4" y="105.0" text-anchor="middle" class="bt m-t">GO2</text><line x1="474.7" x2="474.7" y1="34" y2="68" class="mk"/><text x="477.7" y="31" class="mt">LD3 AGV 도착</text></svg></div>
+→ 적하 리핸들은 11′ 를 풀어 <b>가능 구간 [작업 공개 r<sub>j</sub>, 본 작업 시작 s<sub>j</sub>)</b> 안이면 어느 크레인이든 할 수 있게 한다. 반출은 외부트럭 도착 뒤에만 알 수 있어 지금처럼 둔다. 노트북에는 <code>HOME_RH_FIXED</code> 를 유형별로 나누는 옵션이 필요하다.
+이렇게 하면 "평소에는 원래 크레인이 미리, 바쁠 때는 반대편이 대신"이 모형 안에서 자연스럽게 나온다 (3절의 연구 주제 그대로).</li>
+<li><b>도착 시각을 늦게 알면 미리 끝낸 것 자체가 이득이다</b>. 정적 모형은 AGV 도착 시각을 정확히 알아, 원래 크레인이 제때 리핸들을 끝낼 수 있으면 미리 할 이유가 없다고 본다.
+그러나 실제로는 정확한 도착 시각을 DS 약 5분 · LD 약 2분 전에야 안다. 지금 운영은 적하 리핸들의 84 %를 AGV 도착 뒤에 시작해, AGV 가 리핸들 시간만큼 기다린다.
+<div class="formula">미리 끝냈을 때 기대 이득 ≈ P(도착 때 리핸들이 안 끝나 있을 확률) × (남은 리핸들 시간) × (그 AGV 와 뒤에 기다리는 트럭 수)</div>
+→ 데이터 기반 정보 조건(S2)에서는 이 기대 이득을 점수에 더하고, 롤링 MIP 에서는 리핸들을 일찍 끝내는 쪽에 작은 가중치를 준다 (지금 RBLS 의 동점 처리 R8 을 기대값으로 키운 것).</li>
+</ol>
+<div class="rule"><b>규칙 1-3</b> 적하 리핸들 = 마감(그 적하 시작)이 있는 준비 작업. 공개되면 해야 할 일 목록에 넣고, 먼저 비는 크레인이 처리한다. 도착이 불확실한 조건에서는 미리 끝낸 몫을 기대 이득으로 센다.</div>
+
+<div class="q"><div class="who">의견 1-4</div>부모 작업 시작 전에 끝나지 않는 도움은 의미가 없긴 한데, 본 작업 순서를 바꿔 해결할 수도 있고 바쁠 때는 충분히 생기는 상황이다.</div>
+<div class="ans"><span class="verdict">동의</span>"부모 시작 전" 이 고정이 아니라 교환으로 움직일 수 있으니, <b>지원과 미루기를 한 수로 묶어</b> 평가해야 합니다.</div>
+<div class="fig pair"><div class="legend"><span><i style="background:var(--main)"></i>본 작업</span><span><i style="background:var(--rh)"></i>원래 크레인이 하는 리핸들</span><span><i style="background:var(--as);outline:1.5px solid var(--as-line)"></i>반대편이 맡은 리핸들</span></div><svg viewBox="0 0 640 124" width="100%" role="img" aria-label="지원만: r 이 15 에 끝나 LD2 가 15 에 시작. SC 가 직접 하면 14 라 지원은 오히려 손해 → 고르지 않음"><text x="0" y="14" class="ft">지원만: r 이 15 에 끝나 LD2 가 15 에 시작. SC 가 직접 하면 14 라 지원은 오히려 손해 → 고르지 않음</text><text x="0" y="55.0" class="ln">SC</text><line x1="40" x2="634" y1="68" y2="68" class="base"/><text x="0" y="105.0" class="ln">LC</text><line x1="40" x2="634" y1="118" y2="118" class="base"/><rect x="40.0" y="38" width="145.5" height="26" rx="3" class="m"/><text x="112.8" y="55.0" text-anchor="middle" class="bt m-t">DS1</text><rect x="187.5" y="38" width="127.1" height="26" rx="3" class="w"/><rect x="316.6" y="38" width="145.5" height="26" rx="3" class="m"/><text x="389.3" y="55.0" text-anchor="middle" class="bt m-t">LD2</text><rect x="464.1" y="38" width="145.5" height="26" rx="3" class="m"/><text x="536.8" y="55.0" text-anchor="middle" class="bt m-t">DS3</text><rect x="40.0" y="88" width="163.9" height="26" rx="3" class="m"/><text x="122.0" y="105.0" text-anchor="middle" class="bt m-t">GI1</text><rect x="205.9" y="88" width="108.6" height="26" rx="3" class="x"/><text x="260.2" y="105.0" text-anchor="middle" class="bt x-t">r(LD2)</text><rect x="316.6" y="88" width="145.5" height="26" rx="3" class="m"/><text x="389.3" y="105.0" text-anchor="middle" class="bt m-t">GO4</text><line x1="187.5" x2="187.5" y1="34" y2="68" class="mk"/><text x="190.5" y="31" class="mt">DS3 AGV 도착</text><line x1="261.2" x2="261.2" y1="34" y2="68" class="mk"/><text x="264.2" y="31" class="mt">LD2 AGV</text></svg><svg viewBox="0 0 640 124" width="100%" role="img" aria-label="지원 + 미루기: DS3 먼저 → 지원(15)이 LD2 시작(16) 전에 끝남. DS3 대기 15 → 0, LD2 3 → 4"><text x="0" y="14" class="ft">지원 + 미루기: DS3 먼저 → 지원(15)이 LD2 시작(16) 전에 끝남. DS3 대기 15 → 0, LD2 3 → 4</text><text x="0" y="55.0" class="ln">SC</text><line x1="40" x2="634" y1="68" y2="68" class="base"/><text x="0" y="105.0" class="ln">LC</text><line x1="40" x2="634" y1="118" y2="118" class="base"/><rect x="40.0" y="38" width="145.5" height="26" rx="3" class="m"/><text x="112.8" y="55.0" text-anchor="middle" class="bt m-t">DS1</text><rect x="187.5" y="38" width="145.5" height="26" rx="3" class="m"/><text x="260.2" y="55.0" text-anchor="middle" class="bt m-t">DS3</text><rect x="335.0" y="38" width="145.5" height="26" rx="3" class="m"/><text x="407.8" y="55.0" text-anchor="middle" class="bt m-t">LD2</text><rect x="40.0" y="88" width="163.9" height="26" rx="3" class="m"/><text x="122.0" y="105.0" text-anchor="middle" class="bt m-t">GI1</text><rect x="205.9" y="88" width="108.6" height="26" rx="3" class="x"/><text x="260.2" y="105.0" text-anchor="middle" class="bt x-t">r(LD2)</text><rect x="316.6" y="88" width="145.5" height="26" rx="3" class="m"/><text x="389.3" y="105.0" text-anchor="middle" class="bt m-t">GO4</text><line x1="187.5" x2="187.5" y1="34" y2="68" class="mk"/><text x="190.5" y="31" class="mt">DS3 AGV 도착</text><line x1="261.2" x2="261.2" y1="34" y2="68" class="mk"/><text x="264.2" y="31" class="mt">LD2 AGV</text></svg></div>
+<div class="tw"><table><thead><tr><th>이 예에서</th><th class="n">LD2 대기</th><th class="n">DS3 대기</th><th class="n">합</th></tr></thead><tbody>
+<tr><td>지원 없음 (SC 가 직접 리핸들 8 ~ 14)</td><td class="n">2</td><td class="n">14</td><td class="n">16</td></tr>
+<tr><td>지원만</td><td class="n">3</td><td class="n">15</td><td class="n">18</td></tr>
+<tr><td>교환만 (DS3 먼저, SC 가 리핸들 16 ~ 22)</td><td class="n">10</td><td class="n">0</td><td class="n">10</td></tr>
+<tr><td><b>지원 + 교환</b></td><td class="n">4</td><td class="n">0</td><td class="n"><b>4</b></td></tr>
+</tbody></table></div>
+<p>이 예에서는 "교환 → 지원" 두 수로도 찾아진다. 그러나 교환만으로는 이득이 없는 경우(예: DS3 이 길어 교환만 하면 LD2 가 크게 밀림)에는, 지원만도 교환만도 나빠 보여서 한 수씩 두는 지역탐색이 이 해에 못 간다.
+바쁜 구간일수록 이런 경우가 많을 것으로 본다.</p>
+<div class="rule"><b>규칙 1-4</b> 지원이 부모 작업 시작 뒤에 끝나면, 부모 작업을 K칸 안에서 뒤로 미는 교환과 묶은 <b>복합 수(지원 + 미루기)</b>를 후보로 만든다. 바쁜 구간에서 효과가 클 것으로 본다.</div>
+
+<div class="q"><div class="who">의견 1-5</div>LC 는 외부트럭이 도착해야 아는 것이 맞고, 이건 항만 데이터 밖의 상황으로 보고 푸는 게 맞다. 실데이터 기준으로 외부트럭 대기를 줄여 주는 것을 지표로 삼아도 이득이다.</div>
+<div class="ans"><span class="verdict">동의</span>정보 구조는 그대로 두고, 평가를 두 기준으로 나란히 보면 됩니다.</div>
+<ul>
+<li><b>실제 기록 대비</b>: 같은 구간 실제 외부트럭 대기보다 줄었는가 → 현장 개선 가능성.</li>
+<li><b>롤링 비교군 대비</b>: 같은 정보 조건의 현재 운영 방식보다 줄었는가 → 협업 규칙 자체의 효과.</li>
+<li>외부트럭은 합만이 아니라 평균 · 상위 5 %(p95) · 최대를 함께 보고, 적하(AGV) 이득과 외부트럭 손해의 교환 관계를 표로 남긴다.</li>
+</ul>
+<p class="m">앞서 든 L2_05 사례(LC 가 적하를 돕는 동안 온 외부트럭이 465초씩 더 기다림)는 롤링 v2 와 비교한 값이다. 실제 기록과 비교하면 여전히 줄었을 수 있으므로 두 기준을 같이 봐야 판단할 수 있다.</p>
+
+<!-- ===================================================== 2 -->
+<h2 id="s2">2. 돕는 크레인의 트럭이 기다리는 지원 — 자세히</h2>
+<p>판단 기준은 "전체 대기가 줄면 한다"이다. 이걸 실제로 계산하려면 네 가지를 정해야 한다.</p>
+
+<h3>2-1. 이득과 비용은 뒤로 전파된다</h3>
+<p>한 작업이 당겨지거나 밀리면, 그 뒤 작업도 앞 작업에 묶여 있는 동안 함께 움직인다. 앞에 빈 시간이 있는 작업에서 전파가 끊긴다.</p>
+<div class="formula">당길 때:  Δ_(m+1) = min(Δ_m , s_(m+1) − 자기 하한)        이득 = Σ Δ_m
+밀릴 때:  Δ_(m+1) = max(0 , Δ_m − 빈 시간_(m+1))           비용 = Σ Δ_m
+
+예) LC 가 GO_j 리핸들 1개(3분)를 SC 에 넘김
+    LC: GO_j 가 3분 당겨짐 → 뒤 GI · GO 2대가 j 에 묶여 있어 각 3분  → 이득 = 3 + 3 + 3 = 9분
+    SC: 빈 시간 2분 · 이동 포함 지원 4분 → 다음 DS 가 2분 밀림 → 그 뒤 LD 는 빈 시간 1분이 흡수 → 2 + 1 = 3분
+    순이득 = 9 − 3 = 6분 &gt; 0 → 지원</div>
+
+<h3>2-2. 롤링에서는 안 보이는 트럭의 기대 비용을 더한다</h3>
+<p>LC 가 SC 를 돕는 동안 외부트럭이 오면 그 트럭은 지원이 끝날 때까지 기다린다. 계획 시점에는 이 트럭이 안 보이므로 비용이 작게 잡힌다. 외부트럭이 시간당 λ 대 꼴로 무작위로 온다고 보면:</p>
+<div class="formula">지원 시간 T 동안 기대 추가 대기 = λ · T² / 2
+   (T 동안 평균 λT 대가 오고, 한 대는 평균 T/2 기다림)
+
+예) 지원 1개 T = 188초 (AH 중앙값), 평상시 LC 외부트럭 간격 739초 → λ = 1/739
+    기대 비용 = 188² / (2 × 739) ≈ 24초
+    바쁠 때 간격이 절반(370초)이면 ≈ 48초,  리핸들 2개를 이어서 돕으면(T = 376초) 평상시도 ≈ 96초</div>
+<ul>
+<li>이 값은 작지만 T 의 제곱으로 커진다. 그래서 <b>리핸들 1개 단위로 끊어 돕는 것</b>(규칙 1-1 의 롤링판)이 유리하다.</li>
+<li>λ 는 블록 · 시간대별 실제 도착률을 쓴다 (작업 레코드의 외부트럭 요청 시각에서 바로 계산 가능).</li>
+</ul>
+
+<h3>2-3. 합만 보면 한쪽이 희생될 수 있다</h3>
+<div class="tw"><table><thead><tr><th>방식</th><th>목적</th><th>장단점</th></tr></thead><tbody>
+<tr><td>합 최소 (기본)</td><td>Σ 모든 트럭 대기</td><td>가장 단순 · MIP 와 같음. 외부트럭이 계속 손해 보는 해가 나올 수 있음</td></tr>
+<tr><td>가중 합</td><td>w<sub>AGV</sub> · Σ AGV 대기 + w<sub>ET</sub> · Σ 외부트럭 대기</td><td>본선 우선 같은 운영 방침을 숫자로. 가중치 근거가 필요 (QC 생산성 손실 등)</td></tr>
+<tr><td>상한</td><td>합 최소 + 외부트럭 한 대 추가 대기 ≤ X</td><td>현장 설명이 쉬움. 온라인에서는 공개된 트럭에만 걸 수 있음</td></tr>
+</tbody></table></div>
+<div class="rule"><b>규칙 2-3</b> 주 실험은 합 최소, 결과는 AGV · 외부트럭을 나눠 보고. 가중 합(w<sub>AGV</sub> = 1, 1.5, 2) · 상한(X = 5, 10분)은 민감도 실험으로.</div>
+
+<h3>2-4. 여러 지원이 같은 빈 시간을 두고 경쟁한다</h3>
+<p>시간 순서대로 하나씩 정하면 먼저 정한 지원이 빈 시간을 차지한다. Window–Slack v2 에서 GO_5 의 리핸들이 빈 시간을 먼저 써서 더 이득이 큰 GO_7 을 못 도운 것이 그 예다.</p>
+<ul>
+<li><b>이득이 큰 것부터</b>: 후보를 순이득 순으로 정렬해 넣는다.</li>
+<li><b>후회(regret)가 큰 것부터</b>: 각 지원의 "가장 좋은 자리 이득 − 두 번째 자리 이득"이 큰 것부터 넣는다. 다른 자리가 없는 지원이 먼저 자리를 잡는다.</li>
+<li><b>넣은 뒤 바꿔 보기</b>: 지역탐색에서 두 지원의 자리를 맞바꾸는 수를 둔다 (RBLS 는 되돌리기 + 넘기기 두 수로 간접적으로만 가능).</li>
+</ul>
+
+<!-- ===================================================== 3 -->
+<h2 id="s3">3. 데이터 확인: 적하 리핸들이 적은 이유와 바쁜 시기</h2>
+<div class="q"><div class="who">의견 3</div>적하 리핸들이 적은 건 BTB 로 미리 해측 쪽에 배치하거나 미리 리핸들하는 AH 가 있기 때문이다. 그런데 최근 8 · 9월은 바빠서 미리 못 하는 경우가 생겨 이걸 주제로 잡았다. 데이터 확인해 봐.</div>
+<div class="ans"><span class="verdict">확인됨</span>세 가지가 같은 방향으로 나온다.</div>
+<ul>
+<li><b>BTB 는 적하 대비다</b> (기존 분석 <code>BTB_적하대비_검증.md</code>): 해측 TP 를 거친 BTB 컨테이너의 다음 작업 48.3 % 가 적하(대조군 11.2 %), 99.8 % 가 그 블록에서 적하. 컨테이너 단위로 적하 리핸들율 3.54 % → 1.07 %.</li>
+<li><b>사전 AH 도 많다</b> (이번 계산): 적하 컨테이너를 겨냥한 AH 중 적하 10분 ~ 48시간 전에 끝난 것을 "사전 AH" 로 세면, 2026년 적하의 24 ~ 38 % 에 사전 AH 가 있다. 종류는 선반출 준비(PF) · 재배치(RL) 가 대부분.</li>
+<li><b>바쁜 7 ~ 9월에 무너졌다</b>: 적하가 늘자 BTB 가 급감하고, 사전 AH 는 비율은 비슷하지만 적하 직전으로 당겨졌으며(리드타임 13 ~ 20시간 → 5 ~ 8시간), 적하 직전 리핸들이 크게 늘었다.</li>
+</ul>
+<div class="grid4" id="charts"></div>
+<p class="m">주황 띠 = 2026년 7 ~ 9월. 적하 건수 · 리핸들율 · BTB 는 <code>Dongwon_Data/parquet_analysis/10.log</code> (전체 적하), 사전 AH 는 이번 계산 <code>analysis/ld_prework_monthly.csv</code> (검증 표본 적하).</p>
+<div class="tw"><table><thead><tr><th>월</th><th class="n">적하</th><th class="n">리핸들율 %</th><th class="n">BTB / 적하 1천</th><th class="n">사전 AH 있는 적하 %</th><th class="n">사전 AH 리드타임 (h)</th><th class="n">사전 AH 중 LC 수행 %</th></tr></thead>
+<tbody><tr><td>2024-12</td><td class='n'>16,945</td><td class='n'>1.81</td><td class='n'>70.6</td><td class='n'>15.8</td><td class='n'>3.5</td><td class='n'>22.7</td></tr><tr><td>2025-01</td><td class='n'>24,882</td><td class='n'>3.79</td><td class='n'>20.1</td><td class='n'>28.7</td><td class='n'>3.4</td><td class='n'>22.1</td></tr><tr><td>2025-02</td><td class='n'>20,270</td><td class='n'>6.03</td><td class='n'>20.6</td><td class='n'>32.3</td><td class='n'>3.1</td><td class='n'>13.4</td></tr><tr><td>2025-03</td><td class='n'>23,039</td><td class='n'>2.57</td><td class='n'>35.9</td><td class='n'>13.3</td><td class='n'>3.3</td><td class='n'>10.3</td></tr><tr><td>2025-04</td><td class='n'>29,056</td><td class='n'>2.03</td><td class='n'>26.5</td><td class='n'>12.9</td><td class='n'>3.1</td><td class='n'>10.0</td></tr><tr><td>2025-05</td><td class='n'>31,734</td><td class='n'>5.97</td><td class='n'>34.8</td><td class='n'>17.1</td><td class='n'>3.0</td><td class='n'>13.1</td></tr><tr><td>2025-06</td><td class='n'>30,971</td><td class='n'>1.27</td><td class='n'>33.8</td><td class='n'>9.3</td><td class='n'>3.2</td><td class='n'>15.4</td></tr><tr><td>2025-07</td><td class='n'>30,599</td><td class='n'>0.91</td><td class='n'>98.4</td><td class='n'>10.0</td><td class='n'>4.2</td><td class='n'>14.9</td></tr><tr><td>2025-08</td><td class='n'>27,911</td><td class='n'>0.99</td><td class='n'>140.0</td><td class='n'>12.3</td><td class='n'>11.4</td><td class='n'>19.8</td></tr><tr><td>2025-09</td><td class='n'>28,772</td><td class='n'>1.25</td><td class='n'>99.3</td><td class='n'>14.7</td><td class='n'>10.3</td><td class='n'>13.7</td></tr><tr><td>2025-10</td><td class='n'>29,623</td><td class='n'>1.83</td><td class='n'>89.7</td><td class='n'>16.2</td><td class='n'>7.3</td><td class='n'>18.4</td></tr><tr><td>2025-11</td><td class='n'>26,220</td><td class='n'>1.71</td><td class='n'>133.4</td><td class='n'>31.9</td><td class='n'>16.7</td><td class='n'>9.7</td></tr><tr><td>2025-12</td><td class='n'>30,409</td><td class='n'>2.03</td><td class='n'>175.7</td><td class='n'>34.0</td><td class='n'>13.1</td><td class='n'>12.9</td></tr><tr><td>2026-01</td><td class='n'>31,663</td><td class='n'>1.27</td><td class='n'>165.7</td><td class='n'>37.8</td><td class='n'>17.8</td><td class='n'>22.6</td></tr><tr><td>2026-02</td><td class='n'>27,613</td><td class='n'>3.48</td><td class='n'>152.8</td><td class='n'>35.0</td><td class='n'>10.7</td><td class='n'>19.9</td></tr><tr><td>2026-03</td><td class='n'>29,733</td><td class='n'>2.04</td><td class='n'>165.2</td><td class='n'>36.9</td><td class='n'>13.9</td><td class='n'>22.5</td></tr><tr class="calm"><td>2026-04</td><td class='n'>33,310</td><td class='n'>1.37</td><td class='n'>226.8</td><td class='n'>27.6</td><td class='n'>13.1</td><td class='n'>25.9</td></tr><tr class="calm"><td>2026-05</td><td class='n'>32,939</td><td class='n'>1.26</td><td class='n'>178.9</td><td class='n'>32.3</td><td class='n'>19.6</td><td class='n'>27.6</td></tr><tr><td>2026-06</td><td class='n'>36,918</td><td class='n'>3.79</td><td class='n'>92.1</td><td class='n'>35.8</td><td class='n'>10.2</td><td class='n'>19.9</td></tr><tr class="hl"><td>2026-07</td><td class='n'>45,766</td><td class='n'>8.95</td><td class='n'>84.5</td><td class='n'>30.4</td><td class='n'>5.9</td><td class='n'>16.8</td></tr><tr class="hl"><td>2026-08</td><td class='n'>50,952</td><td class='n'>4.42</td><td class='n'>38.6</td><td class='n'>24.0</td><td class='n'>7.9</td><td class='n'>16.4</td></tr><tr class="hl"><td>2026-09</td><td class='n'>42,540</td><td class='n'>11.36</td><td class='n'>37.5</td><td class='n'>31.0</td><td class='n'>5.2</td><td class='n'>19.8</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th></th><th class="n">2026-04 ~ 05 (한가)</th><th class="n">2026-07 ~ 09 (바쁨)</th></tr></thead><tbody>
+<tr><td>적하 건수 (월)</td><td class="n">3.3만</td><td class="n">4.3 ~ 5.1만 (+28 ~ 55 %)</td></tr>
+<tr><td>적하 리핸들율</td><td class="n">1.3 ~ 1.4 %</td><td class="n">4.4 ~ 11.4 %</td></tr>
+<tr><td>해측 BTB / 적하 1천 건</td><td class="n">179 ~ 227</td><td class="n">38 ~ 85</td></tr>
+<tr><td>사전 AH 리드타임 중앙값</td><td class="n">13 ~ 20 시간</td><td class="n">5 ~ 8 시간</td></tr>
+<tr><td>사전 AH 중 LC 가 한 비율</td><td class="n">26 ~ 28 %</td><td class="n">16 ~ 20 %</td></tr>
+</tbody></table></div>
+<div class="note"><b>해석 주의</b>: 기존 분석에서 BTB 강도와 야드 적재 높이(4단 이상 비율)의 상관이 r = −0.708 이었다. 야드가 차면 ① 미리 옮겨 둘 자리가 없어 BTB 가 줄고 ② 파낼 것이 많아져 리핸들이 는다.
+그래서 "BTB 가 줄어 리핸들이 늘었다"는 인과는 단정할 수 없다. 연구에서는 "바쁜 시기에는 미리 하던 일이 적하 직전으로 밀려온다"는 <b>현상</b>을 근거로 쓰고, 효과는 같은 조건의 모형 실험으로 보이는 것이 안전하다.</div>
+<div class="rule"><b>연구 주제와의 연결</b> 평소에는 원래 크레인(SC)이 BTB · 사전 AH 로 미리 처리하던 적하 리핸들이, 바쁜 시기에는 적하 직전으로 밀려와 AGV 가 기다린다. 이때 상대적으로 여유가 있는 LC 가 대신 미리 처리한다 → 규칙 1-3 (적하 리핸들 = 마감 있는 준비 작업) 과 정확히 맞는다.
+<br>실험 구간도 2026년 7 ~ 9월에서 고르는 것이 주제에 맞다 (지금 real2026 은 2025-02 ~ 2026-09 전체에서 고름).</div>
+
+<!-- ===================================================== 4 -->
+<h2 id="s4">4. 리핸들이 여러 개일 때 나누는 법</h2>
+<div class="q"><div class="who">의견 4</div>니가 말한 게 맞는 듯.</div>
+<div class="fig"><div class="legend"><span><i style="background:var(--main)"></i>본 작업</span><span><i style="background:var(--rh)"></i>원래 크레인이 하는 리핸들</span><span><i style="background:var(--as);outline:1.5px solid var(--as-line)"></i>반대편이 맡은 리핸들</span></div><svg viewBox="0 0 640 124" width="100%" role="img" aria-label="SC 가 빈 시간에 위 두 개(r1 · r2)를 미리, LC 는 도착해서 r3 → GO3 를 이어서"><text x="0" y="14" class="ft">SC 가 빈 시간에 위 두 개(r1 · r2)를 미리, LC 는 도착해서 r3 → GO3 를 이어서</text><text x="0" y="55.0" class="ln">SC</text><line x1="40" x2="634" y1="68" y2="68" class="base"/><text x="0" y="105.0" class="ln">LC</text><line x1="40" x2="634" y1="118" y2="118" class="base"/><rect x="40.0" y="38" width="116.0" height="26" rx="3" class="m"/><text x="98.0" y="55.0" text-anchor="middle" class="bt m-t">DS1</text><rect x="158.0" y="38" width="76.7" height="26" rx="3" class="x"/><text x="196.3" y="55.0" text-anchor="middle" class="bt x-t">r1</text><rect x="236.7" y="38" width="76.7" height="26" rx="3" class="x"/><text x="275.0" y="55.0" text-anchor="middle" class="bt x-t">r2</text><rect x="354.7" y="38" width="155.3" height="26" rx="3" class="m"/><text x="432.3" y="55.0" text-anchor="middle" class="bt m-t">DS4</text><rect x="40.0" y="88" width="253.7" height="26" rx="3" class="m"/><text x="166.8" y="105.0" text-anchor="middle" class="bt m-t">GI2</text><rect x="315.3" y="88" width="76.7" height="26" rx="3" class="h"/><text x="353.7" y="105.0" text-anchor="middle" class="bt h-t">r3</text><rect x="394.0" y="88" width="155.3" height="26" rx="3" class="m"/><text x="471.7" y="105.0" text-anchor="middle" class="bt m-t">GO3</text><line x1="315.3" x2="315.3" y1="84" y2="118" class="mk"/><text x="318.3" y="81" class="mt">LC 도착</text></svg></div>
+<ul>
+<li><b>위에서부터 차례로</b>: 같은 더미는 r1 → r2 → r3 순서로만 치울 수 있다. 두 크레인이 같은 bay 에서 동시에 일할 수도 없다 (안전거리).</li>
+<li><b>번갈아 하지 않는다</b>: 바뀔 때마다 한쪽이 비켜 줘야 해서 손해다.</li>
+<li><b>접두 규칙</b>: 돕는 크레인이 앞부분 r<sub>1</sub> … r<sub>m</sub> 을 미리, 원래 크레인이 나머지 r<sub>m+1</sub> … 과 본 작업을 이어서 한다. 본 작업은 원래 크레인이 하므로 마지막 리핸들 바로 뒤에 붙는 것이 자연스럽다.</li>
+<li><b>m 은 "더 일찍 끝내는 쪽"으로</b>: 거리만이 아니라 언제 비는지 + 이동 + 처리를 합친 끝나는 시각을 비교한다. 가까워도 바쁘면 늦다.</li>
+</ul>
+<div class="formula">r_k 를 돕는 크레인이 하면 끝나는 시각   e_help(k) = max(돕는 크레인이 비는 시각 + 이동, r_(k−1) 끝, a_r) + p_r
+원래 크레인이 하면                        e_home(k) = max(원래 크레인이 비는 시각 + 이동, r_(k−1) 끝, a_r) + p_r
+m = e_help(k) &lt; e_home(k) 인 앞쪽 연속 개수  (한 번 원래 크레인으로 넘어가면 그 뒤는 모두 원래 크레인)</div>
+<div class="rule"><b>규칙 4</b> 접두 규칙 + 끝나는 시각 비교로 m 결정. 확장 후보: 돕는 크레인이 옮긴 컨테이너를 내려놓을 bay 를 자기 쪽으로 골라 간섭을 줄이기 (지금은 데이터의 목적 bay 로 고정).</div>
+
+<!-- ===================================================== 5 -->
+<h2 id="s5">5. 본 작업 순서 교환 규칙</h2>
+<p>원리는 하나다. <b>크레인이 어차피 기다려야 하는 시간에, 준비된 다른 작업을 끼워 넣는다.</b></p>
+<div class="tw"><table><thead><tr><th>규칙</th><th>내용</th></tr></thead><tbody>
+<tr><td>S1 기다림 메우기</td><td>본 작업 j 가 e<sub>j</sub> 까지 못 시작할 때(지원을 기다리거나 j 의 차량이 아직 안 옴), 다음 작업 k 의 차량이 와 있고 k 를 끝낸 뒤 j 위치로 돌아와도 e<sub>j</sub> 를 넘지 않으면 k 를 먼저 한다. j 의 손해가 0 이라 항상 같거나 좋다</td></tr>
+<tr><td>S2 넘으면 저울질</td><td>e<sub>j</sub> 를 넘으면 k 의 이득(당긴 시간 × 뒤 트럭 수)과 j 의 손해(밀린 시간 × j 포함 뒤 트럭 수)를 비교한다. 2절과 같은 기준</td></tr>
+<tr><td>S3 범위</td><td>한 작업이 앞질러지는 횟수는 K(1 ~ 2) 이하. 트럭 하나의 최대 대기에 상한</td></tr>
+<tr><td>S4 흐름별 허용</td><td>적하끼리는 고정(선박 적재 순서, 현장 확인 전 기본값으로 권장 · 자유롭게 바꾸는 건 민감도 분석으로). 양하끼리는 QC 가 내리는 순서라 사실상 고정. 적하 ↔ 양하, 반입 ↔ 반출, 외부트럭끼리는 허용</td></tr>
+<tr><td>S5 잠금</td><td>원래 크레인이 j 의 리핸들을 시작했으면 j 가 먼저 (지금 코드의 <code>SWAP_LOCKED</code>)</td></tr>
+</tbody></table></div>
+<h3>교환을 규칙에 넣어야 하는 이유</h3>
+<ul>
+<li>교환이 없으면 지원은 원래 크레인이 놀거나 앞 작업과 겹칠 때만 이득이다.</li>
+<li>교환이 있으면 돕는 크레인이 j 의 리핸들을 하는 동안 원래 크레인이 k 를 처리한다. 두 크레인이 병렬로 일하는 셈이다 (1-4 의 그림).</li>
+<li>실데이터 정적 실험(7구간)에서 지원만 하면 대기 19.7 % 감소, 지원 + 교환은 33.2 % 감소였던 것도 이 시너지 때문이다.</li>
+</ul>
+<h3>보완할 점</h3>
+<ul>
+<li><b>S1 은 이동까지 확인</b>: k 의 위치가 j 와 멀면 "k 끝 + j 로 돌아오는 이동"이 e<sub>j</sub> 를 넘을 수 있다. 조건에 이동을 꼭 넣는다.</li>
+<li><b>S4 의 데이터 근거</b>: 반출은 실기록 100 % 가 외부트럭 요청 뒤에 시작했다 → 반출을 트럭 도착 전으로 당기는 교환은 없다. 적하는 AGV 도착 전 시작이 29 % 로 흔하다 → 적하를 앞으로 당기는 교환은 "인계 시점 기준 도착 제약"과 같이 봐야 한다.</li>
+<li><b>S3 의 K</b>: K 를 키우면 해가 좋아지기만 하지만(보완 ver 성질) 현장 설명이 어려워진다. K = 1 · 2 를 기본, 3 이상은 민감도로.</li>
+<li><b>공정성 지표</b>: 교환은 짧은 작업을 앞당기는 쪽으로 간다. 앞질러진 트럭의 최대 대기를 결과에 함께 남긴다.</li>
+</ul>
+
+<!-- ===================================================== 6 -->
+<h2 id="s6">규칙 세트 v1 (이번 논의 정리)</h2>
+<div class="tw"><table><thead><tr><th></th><th>규칙</th><th>지금 상태</th></tr></thead><tbody>
+<tr><td>0</td><td>초기해: 고정 순서, 지원 없음</td><td>구현됨</td></tr>
+<tr><td>1</td><td>판단 기준: 전체 대기 순이득 &gt; 0 (이득 · 비용 모두 뒤로 전파, 간섭은 ETD 비용) — 하드(no-delay) · 상한은 변형</td><td>기본 구현됨 · 변형 · 점수의 ETD 어림은 과제</td></tr>
+<tr><td>2</td><td>도울 후보: 부모 작업이 실제로 밀리는 리핸들. 적하 리핸들은 마감 있는 준비 작업으로 [공개, 본 작업 시작) 안에서 어느 크레인이든</td><td>적하 11′ 풀기는 과제 (노트북 · RBLS)</td></tr>
+<tr><td>3</td><td>정보가 불확실하면 미리 끝낸 몫을 기대 이득으로, 안 보이는 외부트럭은 λT²/2 기대 비용으로, 지원은 리핸들 1개 단위로</td><td>과제</td></tr>
+<tr><td>4</td><td>여러 리핸들: 접두 규칙 + 끝나는 시각 비교로 m 결정</td><td>접두 규칙 구현됨 · m 결정식은 탐색이 대신함</td></tr>
+<tr><td>5</td><td>경쟁하는 지원: 후회(regret) 순서 + 자리 맞바꾸기 수</td><td>과제</td></tr>
+<tr><td>6</td><td>교환: S1 ~ S5, 지원 + 미루기 복합 수</td><td>S2 · S3 · S5 구현됨 · S1 우선 규칙 · 복합 수는 과제</td></tr>
+<tr><td>7</td><td>평가: 실제 기록 대비 · 롤링 비교군 대비, AGV · 외부트럭 따로 (평균 · p95 · 최대)</td><td>지표 추가 과제 (<code>experiment_mip_spec</code> 3.4 ④)</td></tr>
+</tbody></table></div>
+
+<h2 id="s7">각 규칙을 확인할 실험</h2>
+<div class="tw"><table><thead><tr><th>질문</th><th>비교</th><th>보는 값</th></tr></thead><tbody>
+<tr><td>조금 밀려도 되는가 (1-1)</td><td>소프트 vs 하드(no-delay) vs 상한 5 · 10분</td><td>전체 · 돕는 쪽 트럭 대기, 지원 수</td></tr>
+<tr><td>미리 하는 가치 (1-3)</td><td>적하 11′ 유지 vs 풀기, 정보 S1 vs S2</td><td>AGV 대기, 적하 리핸들이 AGV 도착 전 끝난 비율</td></tr>
+<tr><td>복합 수 (1-4)</td><td>RBLS 지원+교환 vs + 복합 수</td><td>트럭 대기, 바쁜 구간에서 차이</td></tr>
+<tr><td>외부트럭 영향 (1-5, 2-2)</td><td>기대 비용 λT²/2 넣기 전 · 후, 지원 1개 단위 vs 묶음</td><td>외부트럭 평균 · p95, 실제 기록 대비</td></tr>
+<tr><td>바쁜 시기 (3)</td><td>2026-04 ~ 05 구간 vs 2026-07 ~ 09 구간</td><td>LC → SC 지원 수 · 효과 크기</td></tr>
+<tr><td>교환 범위 (5)</td><td>K = 0, 1, 2, 3 · 적하끼리 고정 vs 자유</td><td>트럭 대기, 앞질러진 트럭 최대 대기</td></tr>
+</tbody></table></div>
+
+<h2 id="s8">근거 파일</h2>
+<ul>
+<li><code>Dongwon_Data/parquet_analysis/BTB_적하대비_검증.md</code> · <code>06.log</code> ~ <code>10.log</code> — BTB 의 목적 · 효과 · 월별 추이 (기존 분석)</li>
+<li><code>Pre-Determined_Rehandle/analysis/ld_prework_monthly.csv</code> — 적하 컨테이너를 겨냥한 AH 를 적하 직전(≤ 10분) · 사전(10분 ~ 48시간)으로 나눈 월별 집계 (이번 계산, AH_REASON 의 첫 값 = 대상 컨테이너)</li>
+<li><code>analysis/job_records/</code> — 작업별 표준 레코드 (적하 리핸들 시작 시점: 84 % 가 AGV 도착 뒤, 공개 후 65분)</li>
+<li><code>docs/rule_ls_algorithm.html</code> · <code>model/heuristic_design.md</code> — RBLS 와 성질 P1 ~ P11</li>
+</ul>
+</main>
+</div>
+<script>
+(function(){
+  const D = {"months": ["2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"], "series": {"ld": {"title": "적하 건수 (월)", "unit": "건", "dec": 0, "v": [16945, 24882, 20270, 23039, 29056, 31734, 30971, 30599, 27911, 28772, 29623, 26220, 30409, 31663, 27613, 29733, 33310, 32939, 36918, 45766, 50952, 42540]}, "rh": {"title": "적하 리핸들율 (%)", "unit": "%", "dec": 2, "v": [1.81, 3.79, 6.03, 2.57, 2.03, 5.97, 1.27, 0.91, 0.99, 1.25, 1.83, 1.71, 2.03, 1.27, 3.48, 2.04, 1.37, 1.26, 3.79, 8.95, 4.42, 11.36]}, "btb": {"title": "해측 BTB (적하 1천 건당)", "unit": "건", "dec": 1, "v": [70.6, 20.1, 20.6, 35.9, 26.5, 34.8, 33.8, 98.4, 140.0, 99.3, 89.7, 133.4, 175.7, 165.7, 152.8, 165.2, 226.8, 178.9, 92.1, 84.5, 38.6, 37.5]}, "lead": {"title": "사전 AH 리드타임 중앙값 (시간)", "unit": "시간", "dec": 1, "v": [3.5, 3.4, 3.1, 3.3, 3.1, 3.0, 3.2, 4.2, 11.4, 10.3, 7.3, 16.7, 13.1, 17.8, 10.7, 13.9, 13.1, 19.6, 10.2, 5.9, 7.9, 5.2]}}};
+  const box = document.getElementById("charts");
+  const NS = "http://www.w3.org/2000/svg";
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e;}
+  const keys = ["ld","rh","btb","lead"];
+  const panels = keys.map(k => {
+    const d = document.createElement("div"); d.className = "mini";
+    const h = document.createElement("h4"); h.textContent = D.series[k].title; d.appendChild(h);
+    const svg = document.createElementNS(NS,"svg"); svg.setAttribute("width","100%"); svg.setAttribute("height","150");
+    svg.setAttribute("role","img"); svg.setAttribute("aria-label", D.series[k].title + " 월별 추이");
+    d.appendChild(svg);
+    const tip = document.createElement("div"); tip.className = "tip"; d.appendChild(tip);
+    box.appendChild(d); return {k, svg, tip, d};
+  });
+  function draw(){
+    panels.forEach(({k, svg, tip, d}) => {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      const s = D.series[k], v = s.v, M = D.months;
+      const W = svg.clientWidth || 320, H = 150, L = 40, R = 8, T = 8, B = 22;
+      const max = Math.max(...v) * 1.08;
+      const x = i => L + (W - L - R) * i / (v.length - 1);
+      const y = val => T + (H - T - B) * (1 - val / max);
+      const b0 = M.indexOf("2026-07"), b1 = M.indexOf("2026-09");
+      el("rect",{x:x(b0)-6,y:T,width:x(b1)-x(b0)+12,height:H-T-B,class:"band"},svg);
+      [0, max/2, max].forEach(t => {
+        el("line",{x1:L,x2:W-R,y1:y(t),y2:y(t),class:"grid"},svg);
+        const tx = el("text",{x:L-5,y:y(t)+3,"text-anchor":"end"},svg);
+        tx.textContent = t >= 1000 ? Math.round(t/1000) + "천" : (t < 10 ? t.toFixed(1) : Math.round(t));
+      });
+      [0, 7, 13, 21].forEach(i => { const tx = el("text",{x:x(i),y:H-6,"text-anchor":i===0?"start":(i===21?"end":"middle")},svg); tx.textContent = M[i].slice(2); });
+      el("path",{d:v.map((val,i)=>(i?"L":"M")+x(i)+" "+y(val)).join(" "),class:"ln"},svg);
+      v.forEach((val,i) => {
+        const c = el("circle",{cx:x(i),cy:y(val),r:3.2,class:"dot",tabindex:0},svg);
+        const show = () => {
+          tip.textContent = M[i] + " · " + val.toLocaleString("ko-KR",{maximumFractionDigits:s.dec}) + " " + s.unit;
+          tip.style.display = "block";
+          const r = d.getBoundingClientRect(), cr = c.getBoundingClientRect();
+          let lx = cr.left - r.left + 8; if (lx + 150 > r.width) lx = cr.left - r.left - 150;
+          tip.style.left = lx + "px"; tip.style.top = (cr.top - r.top - 30) + "px";
+        };
+        c.addEventListener("pointerenter", show); c.addEventListener("focus", show);
+        c.addEventListener("pointerleave", () => tip.style.display = "none"); c.addEventListener("blur", () => tip.style.display = "none");
+      });
+    });
+  }
+  draw(); window.addEventListener("resize", draw);
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+})();
+</script>
+</body></html>
