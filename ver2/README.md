@@ -31,6 +31,7 @@
 | `tests/test_mip_v2.py` | ver1 노트북과의 일치, 규칙 간 대소 관계, 독립 검증 |
 | `analysis/dual_cycle/` | 실제 63구간에서 적하 · 양하를 섞을 기회와 혼잡도별 효과 (해측 크레인 단독 계산) |
 | `web/` | ver1 양식의 웹, 모델은 ver2 MIP 6개. `python web/run_server.py` → http://127.0.0.1:8767 |
+| `deploy/` + `SERVER.md` | 연구실 서버에서 웹을 계속 켜 두고 실험 돌리기 (ver1 과 같은 방식, 포트 8767) |
 | `docs/model_v2.md` | 가정, 바뀐 식, 데이터, 실행 방법 |
 
 ## 논문 스크립트에 입력 넘기기
