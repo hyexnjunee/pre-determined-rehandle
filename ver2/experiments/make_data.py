@@ -4,7 +4,7 @@ ver2 실험용 합성 인스턴스 생성 (2026-12-10)
 
 요인
 - 혼잡도 rho = (작업 하나에 드는 평균 크레인 시간) ÷ (차량 도착 간격). 크레인별로 따로 준다.
-    calm 0.7 / 0.7, sea 1.3 / 0.7 (해측만 바쁨), land 0.7 / 1.3 (육측만 바쁨), busy 1.3 / 1.3
+    calm 0.7 / 0.7, mid 1.0 / 1.0 (둘 다 보통), sea 1.3 / 0.7 (해측만 바쁨), land 0.7 / 1.3 (육측만 바쁨), busy 1.3 / 1.3
 - 리핸들 수준: real (반출 52 %, 적하 3.5 %) / ldhigh (반출 52 %, 적하 30 %)
 - 시드
 
@@ -15,7 +15,8 @@ ver2 실험용 합성 인스턴스 생성 (2026-12-10)
 - Bay 위치: 실제 63구간의 유형별 분위수 (양하 · 적하는 바다 쪽, 반입 · 반출은 육지 쪽)
 - 리핸들 개수 분포: ver1 생성기의 데이터 분포. 목적지: 85 % 는 다른 Bay (±1 ~ 16, 중앙값 8), 15 % 는 같은 Bay
 
-사용: python make_data.py [--out ../data/syn1h] [--seeds 5] [--hours 1]
+사용: python make_data.py [--out ../data/syn1h] [--seeds 5] [--hours 1] [--scen calm,sea,land,busy]
+      3시간 세트: python make_data.py --hours 3 --out ../data/syn3h --scen calm,mid,sea,land,busy
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ import argparse, json, os, random
 
 N_BAY = 85
 PARAMS = {"t_hat": 2.1, "pick": 58, "drop": 92, "safety_margin": 3, "rh_inplace": 111, "rh_handle": 118, "default_ready": 0}
-SCEN = {"calm": (0.7, 0.7), "sea": (1.3, 0.7), "land": (0.7, 1.3), "busy": (1.3, 1.3)}
+SCEN = {"calm": (0.7, 0.7), "mid": (1.0, 1.0), "sea": (1.3, 0.7), "land": (0.7, 1.3), "busy": (1.3, 1.3)}
 RH = {"real": {"GO": 0.52, "LD": 0.035}, "ldhigh": {"GO": 0.52, "LD": 0.30}}
 RH_COUNT = {"GO": {1: 1930, 2: 1526, 3: 1009, 4: 731, 5: 421}, "LD": {1: 969, 2: 223, 3: 107, 4: 50, 5: 21}}
 # 실제 3시간 63구간: bay / n_bay 의 분위수 (0, 10, 25, 50, 75, 90, 100 %)
@@ -86,8 +87,9 @@ def _crane_jobs(rng, types, tp, rho, rh_prob, horizon, pool=120):
 def make(scen, rh, seed, hours=1.0):
     rng = random.Random(f"{scen}-{rh}-{seed}")
     rs, rl = SCEN[scen]; horizon = 3600.0 * hours
-    sc, c_sc, g_sc = _crane_jobs(rng, ("LD", "DS"), 0, rs, RH[rh], horizon)
-    lc, c_lc, g_lc = _crane_jobs(rng, ("GO", "GI"), N_BAY + 1, rl, RH[rh], horizon)
+    pool = 120 if hours <= 1 else int(140 * hours)      # 1시간 세트는 예전과 같은 값이 나오도록 120 고정
+    sc, c_sc, g_sc = _crane_jobs(rng, ("LD", "DS"), 0, rs, RH[rh], horizon, pool)
+    lc, c_lc, g_lc = _crane_jobs(rng, ("GO", "GI"), N_BAY + 1, rl, RH[rh], horizon, pool)
     wid = f"{scen}_{rh}_{seed:02d}"
     same = lambda s: sum(1 for a, b in zip(s, s[1:]) if a["type"] == b["type"]) / max(1, len(s) - 1)
     return {
@@ -108,10 +110,12 @@ def main():
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "syn1h"))
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--hours", type=float, default=1.0)
+    ap.add_argument("--scen", default="calm,sea,land,busy", help="혼잡도 시나리오 (쉼표). mid = 둘 다 보통 1.0 / 1.0")
     A = ap.parse_args()
     os.makedirs(A.out, exist_ok=True)
     index = []
-    for scen in SCEN:
+    scens = [s for s in A.scen.split(",") if s]
+    for scen in scens:
         for rh in RH:
             for seed in range(1, A.seeds + 1):
                 inst = make(scen, rh, seed, A.hours)
@@ -121,7 +125,7 @@ def main():
     with open(os.path.join(A.out, "index.json"), "w", encoding="utf8") as f:
         json.dump(index, f, ensure_ascii=False, indent=1)
     print(f"{len(index)}개 → {os.path.abspath(A.out)}")
-    for scen in SCEN:
+    for scen in scens:
         rows = [r for r in index if r["scenario"] == scen]
         avg = lambda k: sum(r[k] for r in rows) / len(rows)
         print(f"  {scen:5s} 본 작업 SC {avg('n_sc'):.1f} · LC {avg('n_lc'):.1f} | 리핸들 SC {avg('n_rh_sc'):.1f} · LC {avg('n_rh_lc'):.1f} | 도착 간격 SC {avg('gap_sc'):.0f}초 · LC {avg('gap_lc'):.0f}초")

@@ -1,0 +1,832 @@
+{
+ "id": "syn3h_busy_ldhigh_05",
+ "name": "[합성 3h] busy · ldhigh · seed 5",
+ "block": {
+  "n_bay": 85,
+  "sc_init": 0,
+  "lc_init": 86,
+  "sc_ready": 0.0,
+  "lc_ready": 0.0
+ },
+ "params": {
+  "t_hat": 2.1,
+  "pick": 58,
+  "drop": 92,
+  "safety_margin": 3,
+  "rh_inplace": 111,
+  "rh_handle": 118,
+  "default_ready": 0
+ },
+ "seq_sc": [
+  {
+   "id": "DS_1",
+   "type": "DS",
+   "bay": 13,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 0.0
+  },
+  {
+   "id": "LD_1",
+   "type": "LD",
+   "bay": 11,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 19.5
+  },
+  {
+   "id": "LD_2",
+   "type": "LD",
+   "bay": 12,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 607.1
+  },
+  {
+   "id": "LD_3",
+   "type": "LD",
+   "bay": 29,
+   "r_c": 2,
+   "rh_d": [
+    22,
+    29
+   ],
+   "a": 636.7
+  },
+  {
+   "id": "LD_4",
+   "type": "LD",
+   "bay": 17,
+   "r_c": 1,
+   "rh_d": [
+    7
+   ],
+   "a": 650.6
+  },
+  {
+   "id": "DS_2",
+   "type": "DS",
+   "bay": 61,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 803.8
+  },
+  {
+   "id": "DS_3",
+   "type": "DS",
+   "bay": 15,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 992.8
+  },
+  {
+   "id": "DS_4",
+   "type": "DS",
+   "bay": 4,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1047.6
+  },
+  {
+   "id": "DS_5",
+   "type": "DS",
+   "bay": 84,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1363.8
+  },
+  {
+   "id": "LD_5",
+   "type": "LD",
+   "bay": 6,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1511.2
+  },
+  {
+   "id": "LD_6",
+   "type": "LD",
+   "bay": 9,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1561.4
+  },
+  {
+   "id": "LD_7",
+   "type": "LD",
+   "bay": 81,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1697.5
+  },
+  {
+   "id": "DS_6",
+   "type": "DS",
+   "bay": 55,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1816.0
+  },
+  {
+   "id": "DS_7",
+   "type": "DS",
+   "bay": 24,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1827.3
+  },
+  {
+   "id": "LD_8",
+   "type": "LD",
+   "bay": 29,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2047.9
+  },
+  {
+   "id": "DS_8",
+   "type": "DS",
+   "bay": 21,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2468.4
+  },
+  {
+   "id": "DS_9",
+   "type": "DS",
+   "bay": 41,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2799.8
+  },
+  {
+   "id": "LD_9",
+   "type": "LD",
+   "bay": 27,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 3133.7
+  },
+  {
+   "id": "LD_10",
+   "type": "LD",
+   "bay": 82,
+   "r_c": 1,
+   "rh_d": [
+    72
+   ],
+   "a": 3178.1
+  },
+  {
+   "id": "LD_11",
+   "type": "LD",
+   "bay": 6,
+   "r_c": 1,
+   "rh_d": [
+    6
+   ],
+   "a": 3278.9
+  },
+  {
+   "id": "LD_12",
+   "type": "LD",
+   "bay": 4,
+   "r_c": 2,
+   "rh_d": [
+    13,
+    11
+   ],
+   "a": 3296.5
+  },
+  {
+   "id": "LD_13",
+   "type": "LD",
+   "bay": 8,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 3956.8
+  },
+  {
+   "id": "LD_14",
+   "type": "LD",
+   "bay": 45,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 4653.0
+  },
+  {
+   "id": "LD_15",
+   "type": "LD",
+   "bay": 75,
+   "r_c": 1,
+   "rh_d": [
+    61
+   ],
+   "a": 4671.7
+  },
+  {
+   "id": "LD_16",
+   "type": "LD",
+   "bay": 72,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 4817.3
+  },
+  {
+   "id": "LD_17",
+   "type": "LD",
+   "bay": 7,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 4838.8
+  },
+  {
+   "id": "DS_10",
+   "type": "DS",
+   "bay": 27,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 5013.4
+  },
+  {
+   "id": "DS_11",
+   "type": "DS",
+   "bay": 13,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 5200.4
+  },
+  {
+   "id": "DS_12",
+   "type": "DS",
+   "bay": 6,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 5516.4
+  },
+  {
+   "id": "DS_13",
+   "type": "DS",
+   "bay": 48,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 5913.1
+  },
+  {
+   "id": "DS_14",
+   "type": "DS",
+   "bay": 81,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 5984.0
+  },
+  {
+   "id": "DS_15",
+   "type": "DS",
+   "bay": 10,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6325.0
+  },
+  {
+   "id": "LD_18",
+   "type": "LD",
+   "bay": 21,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6338.5
+  },
+  {
+   "id": "DS_16",
+   "type": "DS",
+   "bay": 64,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6385.4
+  },
+  {
+   "id": "LD_19",
+   "type": "LD",
+   "bay": 25,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6394.4
+  },
+  {
+   "id": "LD_20",
+   "type": "LD",
+   "bay": 20,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6461.9
+  },
+  {
+   "id": "DS_17",
+   "type": "DS",
+   "bay": 50,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6462.5
+  },
+  {
+   "id": "DS_18",
+   "type": "DS",
+   "bay": 21,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 7007.5
+  },
+  {
+   "id": "DS_19",
+   "type": "DS",
+   "bay": 52,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 7288.6
+  },
+  {
+   "id": "DS_20",
+   "type": "DS",
+   "bay": 73,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 7452.9
+  },
+  {
+   "id": "LD_21",
+   "type": "LD",
+   "bay": 15,
+   "r_c": 1,
+   "rh_d": [
+    7
+   ],
+   "a": 7459.2
+  },
+  {
+   "id": "LD_22",
+   "type": "LD",
+   "bay": 7,
+   "r_c": 1,
+   "rh_d": [
+    14
+   ],
+   "a": 7460.8
+  },
+  {
+   "id": "LD_23",
+   "type": "LD",
+   "bay": 30,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 7706.8
+  },
+  {
+   "id": "LD_24",
+   "type": "LD",
+   "bay": 39,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 7832.6
+  },
+  {
+   "id": "LD_25",
+   "type": "LD",
+   "bay": 38,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 8613.2
+  },
+  {
+   "id": "LD_26",
+   "type": "LD",
+   "bay": 1,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 8819.5
+  },
+  {
+   "id": "LD_27",
+   "type": "LD",
+   "bay": 10,
+   "r_c": 1,
+   "rh_d": [
+    18
+   ],
+   "a": 8887.6
+  },
+  {
+   "id": "LD_28",
+   "type": "LD",
+   "bay": 25,
+   "r_c": 3,
+   "rh_d": [
+    16,
+    31,
+    34
+   ],
+   "a": 9267.4
+  },
+  {
+   "id": "LD_29",
+   "type": "LD",
+   "bay": 13,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 9413.6
+  },
+  {
+   "id": "DS_21",
+   "type": "DS",
+   "bay": 61,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 9986.0
+  },
+  {
+   "id": "DS_22",
+   "type": "DS",
+   "bay": 3,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 10087.1
+  },
+  {
+   "id": "DS_23",
+   "type": "DS",
+   "bay": 4,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 10114.8
+  },
+  {
+   "id": "DS_24",
+   "type": "DS",
+   "bay": 50,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 10303.9
+  },
+  {
+   "id": "DS_25",
+   "type": "DS",
+   "bay": 11,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 10537.6
+  }
+ ],
+ "seq_lc": [
+  {
+   "id": "GI_1",
+   "type": "GI",
+   "bay": 66,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 0.0
+  },
+  {
+   "id": "GI_2",
+   "type": "GI",
+   "bay": 5,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 395.6
+  },
+  {
+   "id": "GI_3",
+   "type": "GI",
+   "bay": 85,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 690.6
+  },
+  {
+   "id": "GI_4",
+   "type": "GI",
+   "bay": 24,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 707.3
+  },
+  {
+   "id": "GI_5",
+   "type": "GI",
+   "bay": 1,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1442.2
+  },
+  {
+   "id": "GO_1",
+   "type": "GO",
+   "bay": 60,
+   "r_c": 3,
+   "rh_d": [
+    71,
+    68,
+    49
+   ],
+   "a": 1659.5
+  },
+  {
+   "id": "GI_6",
+   "type": "GI",
+   "bay": 63,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2193.1
+  },
+  {
+   "id": "GI_7",
+   "type": "GI",
+   "bay": 62,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2330.5
+  },
+  {
+   "id": "GI_8",
+   "type": "GI",
+   "bay": 78,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2397.0
+  },
+  {
+   "id": "GI_9",
+   "type": "GI",
+   "bay": 64,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 3536.5
+  },
+  {
+   "id": "GI_10",
+   "type": "GI",
+   "bay": 65,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 3767.2
+  },
+  {
+   "id": "GI_11",
+   "type": "GI",
+   "bay": 33,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 3786.3
+  },
+  {
+   "id": "GI_12",
+   "type": "GI",
+   "bay": 47,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 3880.5
+  },
+  {
+   "id": "GI_13",
+   "type": "GI",
+   "bay": 1,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 3918.8
+  },
+  {
+   "id": "GO_2",
+   "type": "GO",
+   "bay": 52,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 4198.5
+  },
+  {
+   "id": "GO_3",
+   "type": "GO",
+   "bay": 62,
+   "r_c": 3,
+   "rh_d": [
+    53,
+    48,
+    71
+   ],
+   "a": 4249.2
+  },
+  {
+   "id": "GO_4",
+   "type": "GO",
+   "bay": 73,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 4305.8
+  },
+  {
+   "id": "GO_5",
+   "type": "GO",
+   "bay": 28,
+   "r_c": 1,
+   "rh_d": [
+    19
+   ],
+   "a": 4497.3
+  },
+  {
+   "id": "GO_6",
+   "type": "GO",
+   "bay": 57,
+   "r_c": 4,
+   "rh_d": [
+    68,
+    71,
+    57,
+    65
+   ],
+   "a": 4589.0
+  },
+  {
+   "id": "GO_7",
+   "type": "GO",
+   "bay": 37,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 4775.0
+  },
+  {
+   "id": "GO_8",
+   "type": "GO",
+   "bay": 73,
+   "r_c": 2,
+   "rh_d": [
+    70,
+    83
+   ],
+   "a": 4937.1
+  },
+  {
+   "id": "GO_9",
+   "type": "GO",
+   "bay": 73,
+   "r_c": 5,
+   "rh_d": [
+    81,
+    77,
+    65,
+    73,
+    79
+   ],
+   "a": 5076.5
+  },
+  {
+   "id": "GO_10",
+   "type": "GO",
+   "bay": 13,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6522.5
+  },
+  {
+   "id": "GO_11",
+   "type": "GO",
+   "bay": 66,
+   "r_c": 5,
+   "rh_d": [
+    58,
+    66,
+    64,
+    75,
+    72
+   ],
+   "a": 6729.2
+  },
+  {
+   "id": "GO_12",
+   "type": "GO",
+   "bay": 61,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 6923.0
+  },
+  {
+   "id": "GO_13",
+   "type": "GO",
+   "bay": 46,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 7193.3
+  },
+  {
+   "id": "GO_14",
+   "type": "GO",
+   "bay": 19,
+   "r_c": 3,
+   "rh_d": [
+    9,
+    25,
+    27
+   ],
+   "a": 7642.8
+  },
+  {
+   "id": "GO_15",
+   "type": "GO",
+   "bay": 42,
+   "r_c": 1,
+   "rh_d": [
+    45
+   ],
+   "a": 8411.8
+  },
+  {
+   "id": "GO_16",
+   "type": "GO",
+   "bay": 71,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 8553.4
+  },
+  {
+   "id": "GO_17",
+   "type": "GO",
+   "bay": 66,
+   "r_c": 2,
+   "rh_d": [
+    73,
+    70
+   ],
+   "a": 9069.8
+  },
+  {
+   "id": "GO_18",
+   "type": "GO",
+   "bay": 84,
+   "r_c": 2,
+   "rh_d": [
+    78,
+    84
+   ],
+   "a": 9243.2
+  },
+  {
+   "id": "GO_19",
+   "type": "GO",
+   "bay": 84,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 9463.2
+  },
+  {
+   "id": "GO_20",
+   "type": "GO",
+   "bay": 70,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 9884.2
+  },
+  {
+   "id": "GI_14",
+   "type": "GI",
+   "bay": 57,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 10127.0
+  },
+  {
+   "id": "GI_15",
+   "type": "GI",
+   "bay": 41,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 10198.7
+  },
+  {
+   "id": "GI_16",
+   "type": "GI",
+   "bay": 59,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 10468.1
+  }
+ ],
+ "note": "ver2 합성 인스턴스 (experiments/make_data.py). 주어진 순서 = 차량 도착 순서.",
+ "meta": {
+  "set": "syn3h",
+  "wid": "busy_ldhigh_05",
+  "scenario": "busy",
+  "rho_sc": 1.3,
+  "rho_lc": 1.3,
+  "rh_level": "ldhigh",
+  "seed": 5,
+  "hours": 3.0,
+  "time_window": 10800.0,
+  "n_sc": 54,
+  "n_lc": 36,
+  "n_rh_sc": 14,
+  "n_rh_lc": 31,
+  "cycle_sc": 280.8,
+  "cycle_lc": 374.9,
+  "gap_sc": 216.0,
+  "gap_lc": 288.4,
+  "same_type_sc": 0.736,
+  "same_type_lc": 0.886
+ }
+}
