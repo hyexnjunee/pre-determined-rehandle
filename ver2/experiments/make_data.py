@@ -5,7 +5,7 @@ ver2 실험용 합성 인스턴스 생성 (2026-12-10)
 요인
 - 혼잡도 rho = (작업 하나에 드는 평균 크레인 시간) ÷ (차량 도착 간격). 크레인별로 따로 준다.
     calm 0.7 / 0.7, mid 1.0 / 1.0 (둘 다 보통), sea 1.3 / 0.7 (해측만 바쁨), land 0.7 / 1.3 (육측만 바쁨), busy 1.3 / 1.3
-- 리핸들 수준: real (반출 52 %, 적하 3.5 %) / ldhigh (반출 52 %, 적하 30 %)
+- 리핸들 수준: real (반출 52 %, 적하 3.5 %) / ldhigh (반출 52 %, 적하 30 %) / ldmain (적하 52 %, 반출 3.5 %: 적하가 대부분) / both (둘 다 52 %)
 - 시드
 
 고정
@@ -25,7 +25,11 @@ import argparse, json, os, random
 N_BAY = 85
 PARAMS = {"t_hat": 2.1, "pick": 58, "drop": 92, "safety_margin": 3, "rh_inplace": 111, "rh_handle": 118, "default_ready": 0}
 SCEN = {"calm": (0.7, 0.7), "mid": (1.0, 1.0), "sea": (1.3, 0.7), "land": (0.7, 1.3), "busy": (1.3, 1.3)}
-RH = {"real": {"GO": 0.52, "LD": 0.035}, "ldhigh": {"GO": 0.52, "LD": 0.30}}
+RH = {"real": {"GO": 0.52, "LD": 0.035}, "ldhigh": {"GO": 0.52, "LD": 0.30},
+      "ldmain": {"GO": 0.035, "LD": 0.52},      # real 을 뒤집은 것: 적하 리핸들이 대부분
+      "both": {"GO": 0.52, "LD": 0.52}}          # 양쪽 다 많음
+# 리핸들 개수 분포를 어느 유형 것으로 쓰나 (없으면 자기 유형). ldmain · both 의 적하는 반출의 분포 (평균 2.3개) 를 쓴다
+RH_CNT_OF = {"ldmain": {"LD": "GO", "GO": "LD"}, "both": {"LD": "GO"}}
 RH_COUNT = {"GO": {1: 1930, 2: 1526, 3: 1009, 4: 731, 5: 421}, "LD": {1: 969, 2: 223, 3: 107, 4: 50, 5: 21}}
 # 실제 3시간 63구간: bay / n_bay 의 분위수 (0, 10, 25, 50, 75, 90, 100 %)
 BAY_Q = {"DS": (0.01, 0.06, 0.11, 0.31, 0.58, 0.77, 1.0), "LD": (0.01, 0.02, 0.07, 0.17, 0.32, 0.49, 1.0),
@@ -42,9 +46,9 @@ def _bay(rng, typ):
     return min(N_BAY, max(1, round(f * N_BAY)))
 
 
-def _rh(rng, typ, bay, prob):
+def _rh(rng, typ, bay, prob, cnt_of=None):
     if typ not in ("LD", "GO") or rng.random() >= prob: return 0, None
-    d = RH_COUNT[typ]; n = rng.choices(list(d), weights=list(d.values()))[0]
+    d = RH_COUNT[(cnt_of or {}).get(typ, typ)]; n = rng.choices(list(d), weights=list(d.values()))[0]
     dests = []
     for _ in range(n):
         if rng.random() < 0.85:
@@ -57,13 +61,13 @@ def _rh(rng, typ, bay, prob):
     return n, dests
 
 
-def _crane_jobs(rng, types, tp, rho, rh_prob, horizon, pool=120):
+def _crane_jobs(rng, types, tp, rho, rh_prob, horizon, pool=120, cnt_of=None):
     """한 크레인의 작업열. tp = 그 크레인의 TP 위치 (0 또는 N_BAY + 1)."""
     t_hat, pick, drop = PARAMS["t_hat"], PARAMS["pick"], PARAMS["drop"]
     seq, typ = [], rng.choice(types)
     for _ in range(pool):
         if seq and rng.random() >= P_STAY: typ = types[1 - types.index(typ)]
-        bay = _bay(rng, typ); rc, dests = _rh(rng, typ, bay, rh_prob.get(typ, 0.0))
+        bay = _bay(rng, typ); rc, dests = _rh(rng, typ, bay, rh_prob.get(typ, 0.0), cnt_of)
         seq.append({"type": typ, "bay": bay, "r_c": rc, "rh_d": dests})
     # 작업 하나에 드는 평균 크레인 시간 = 본 작업 + 리핸들 + 주어진 순서에서의 빈 주행
     work = 0.0; pos = tp
@@ -88,8 +92,9 @@ def make(scen, rh, seed, hours=1.0):
     rng = random.Random(f"{scen}-{rh}-{seed}")
     rs, rl = SCEN[scen]; horizon = 3600.0 * hours
     pool = 120 if hours <= 1 else int(140 * hours)      # 1시간 세트는 예전과 같은 값이 나오도록 120 고정
-    sc, c_sc, g_sc = _crane_jobs(rng, ("LD", "DS"), 0, rs, RH[rh], horizon, pool)
-    lc, c_lc, g_lc = _crane_jobs(rng, ("GO", "GI"), N_BAY + 1, rl, RH[rh], horizon, pool)
+    co = RH_CNT_OF.get(rh)
+    sc, c_sc, g_sc = _crane_jobs(rng, ("LD", "DS"), 0, rs, RH[rh], horizon, pool, co)
+    lc, c_lc, g_lc = _crane_jobs(rng, ("GO", "GI"), N_BAY + 1, rl, RH[rh], horizon, pool, co)
     wid = f"{scen}_{rh}_{seed:02d}"
     same = lambda s: sum(1 for a, b in zip(s, s[1:]) if a["type"] == b["type"]) / max(1, len(s) - 1)
     return {
@@ -110,13 +115,14 @@ def main():
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "syn1h"))
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--hours", type=float, default=1.0)
+    ap.add_argument("--rh", default="real,ldhigh,ldmain,both", help="리핸들 수준 (쉼표)")
     ap.add_argument("--scen", default="calm,sea,land,busy", help="혼잡도 시나리오 (쉼표). mid = 둘 다 보통 1.0 / 1.0")
     A = ap.parse_args()
     os.makedirs(A.out, exist_ok=True)
     index = []
     scens = [s for s in A.scen.split(",") if s]
     for scen in scens:
-        for rh in RH:
+        for rh in [x for x in A.rh.split(",") if x]:
             for seed in range(1, A.seeds + 1):
                 inst = make(scen, rh, seed, A.hours)
                 with open(os.path.join(A.out, inst["id"] + ".json"), "w", encoding="utf8") as f:

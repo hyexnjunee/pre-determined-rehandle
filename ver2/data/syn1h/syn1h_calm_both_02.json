@@ -1,0 +1,190 @@
+{
+ "id": "syn1h_calm_both_02",
+ "name": "[합성 1h] calm · both · seed 2",
+ "block": {
+  "n_bay": 85,
+  "sc_init": 0,
+  "lc_init": 86,
+  "sc_ready": 0.0,
+  "lc_ready": 0.0
+ },
+ "params": {
+  "t_hat": 2.1,
+  "pick": 58,
+  "drop": 92,
+  "safety_margin": 3,
+  "rh_inplace": 111,
+  "rh_handle": 118,
+  "default_ready": 0
+ },
+ "seq_sc": [
+  {
+   "id": "DS_1",
+   "type": "DS",
+   "bay": 4,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 0.0
+  },
+  {
+   "id": "LD_1",
+   "type": "LD",
+   "bay": 13,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 17.7
+  },
+  {
+   "id": "LD_2",
+   "type": "LD",
+   "bay": 13,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 76.2
+  },
+  {
+   "id": "DS_2",
+   "type": "DS",
+   "bay": 4,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 254.7
+  },
+  {
+   "id": "DS_3",
+   "type": "DS",
+   "bay": 51,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 933.9
+  },
+  {
+   "id": "DS_4",
+   "type": "DS",
+   "bay": 83,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1476.8
+  },
+  {
+   "id": "LD_3",
+   "type": "LD",
+   "bay": 16,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2489.1
+  },
+  {
+   "id": "DS_5",
+   "type": "DS",
+   "bay": 15,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2520.9
+  },
+  {
+   "id": "LD_4",
+   "type": "LD",
+   "bay": 16,
+   "r_c": 2,
+   "rh_d": [
+    2,
+    7
+   ],
+   "a": 2734.0
+  }
+ ],
+ "seq_lc": [
+  {
+   "id": "GO_1",
+   "type": "GO",
+   "bay": 77,
+   "r_c": 1,
+   "rh_d": [
+    71
+   ],
+   "a": 0.0
+  },
+  {
+   "id": "GO_2",
+   "type": "GO",
+   "bay": 54,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 668.3
+  },
+  {
+   "id": "GO_3",
+   "type": "GO",
+   "bay": 73,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1425.3
+  },
+  {
+   "id": "GO_4",
+   "type": "GO",
+   "bay": 50,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 1918.6
+  },
+  {
+   "id": "GI_1",
+   "type": "GI",
+   "bay": 23,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2019.8
+  },
+  {
+   "id": "GO_5",
+   "type": "GO",
+   "bay": 58,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2505.6
+  },
+  {
+   "id": "GO_6",
+   "type": "GO",
+   "bay": 35,
+   "r_c": 0,
+   "rh_d": null,
+   "a": 2817.0
+  },
+  {
+   "id": "GO_7",
+   "type": "GO",
+   "bay": 55,
+   "r_c": 2,
+   "rh_d": [
+    65,
+    49
+   ],
+   "a": 3192.5
+  }
+ ],
+ "note": "ver2 합성 인스턴스 (experiments/make_data.py). 주어진 순서 = 차량 도착 순서.",
+ "meta": {
+  "set": "syn1h",
+  "wid": "calm_both_02",
+  "scenario": "calm",
+  "rho_sc": 0.7,
+  "rho_lc": 0.7,
+  "rh_level": "both",
+  "seed": 2,
+  "hours": 1.0,
+  "time_window": 3600.0,
+  "n_sc": 9,
+  "n_lc": 8,
+  "n_rh_sc": 2,
+  "n_rh_lc": 3,
+  "cycle_sc": 318.2,
+  "cycle_lc": 395.0,
+  "gap_sc": 454.5,
+  "gap_lc": 564.2,
+  "same_type_sc": 0.375,
+  "same_type_lc": 0.714
+ }
+}

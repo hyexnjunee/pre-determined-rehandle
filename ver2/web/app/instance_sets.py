@@ -265,8 +265,8 @@ SETS = {
     # ver1 의 예전 세트(exp2026 · real2026 · rolling · scale · loading)는 ver2 웹에 넣지 않았다.
     "syn1h": {
         "title": "합성 1시간 (syn1h)",
-        "note": "혼잡도 4가지 (calm 둘 다 한가 · sea 해측만 바쁨 · land 육측만 바쁨 · busy 둘 다 바쁨) × 리핸들 2수준 "
-                "(real 반출 52 % · 적하 3.5 %, ldhigh 적하 30 %) × 시드 5 = 40개. 주어진 순서 = 차량 도착 순서. "
+        "note": "혼잡도 4가지 (calm 둘 다 한가 · sea 해측만 바쁨 · land 육측만 바쁨 · busy 둘 다 바쁨) × 리핸들 4수준 "
+                "(real 반출 52 % · 적하 3.5 %, ldhigh 적하 30 %, ldmain 적하 52 % · 반출 3.5 %, both 둘 다 52 %) × 시드 5 = 80개. 주어진 순서 = 차량 도착 순서. "
                 "적하:양하 = 반입:반출 = 1:1, 같은 유형이 이어질 확률 0.73, Bay 위치는 실제 63구간의 유형별 분포.",
         "specs": None, "files_only": True, "T": 3600.0, "tag": "syn1h", "current": True,
         "dir": ("..", "data", "syn1h"),
@@ -275,14 +275,14 @@ SETS = {
 }
 SETS["syn3h"] = {
     "title": "합성 3시간 (syn3h)",
-    "note": "혼잡도 5가지 (calm 둘 다 한가 0.7 · mid 둘 다 보통 1.0 · sea 해측만 바쁨 · land 육측만 바쁨 · busy 둘 다 바쁨 1.3) × 리핸들 2수준 × 시드 5 = 50개. "
+    "note": "혼잡도 5가지 (calm 둘 다 한가 0.7 · mid 둘 다 보통 1.0 · sea 해측만 바쁨 · land 육측만 바쁨 · busy 둘 다 바쁨 1.3) × 리핸들 4수준 × 시드 5 = 100개. "
             "만드는 규칙은 1시간 세트와 같고 길이만 3시간. 본 작업이 많아 협업 · 순서 조정 MIP 는 시간 제한에 걸릴 수 있다.",
     "specs": None, "files_only": True, "T": 10800.0, "tag": "syn3h", "current": True,
     "dir": ("..", "data", "syn3h"),
     "experiments": "서버 일괄: experiments/run_mip.py --set data/syn3h",
 }
 GROUP_KO = {"calm": "둘 다 한가", "mid": "둘 다 보통", "sea": "해측만 바쁨", "land": "육측만 바쁨", "busy": "둘 다 바쁨"}
-RH_KO = {"real": "리핸들 실제 수준", "ldhigh": "적하 리핸들 많음"}
+RH_KO = {"real": "리핸들 실제 수준", "ldhigh": "적하 리핸들 많음", "ldmain": "적하 리핸들이 대부분", "both": "양쪽 리핸들 많음"}
 
 
 def build(spec: dict, set_name: str | None = None) -> Instance:
