@@ -46,7 +46,7 @@ class MipV2(Method):
     paper = "Predetermined sequence + cooperative rehandling + type-based resequencing (ver2)"
 
     def __init__(self, key: str, assist: bool, rule: str, role: str = "", info: bool = True):
-        self.key, self.assist, self.rule, self.role, self.info = key, assist, rule, role, info
+        self.key, self.assist, self.rule, self.role, self.use_info = key, assist, rule, role, info      # self.info 는 Method.info() 와 겹치므로 쓰지 않는다
         a = "협업" if assist else "협업 없음"
         if not assist and rule == "fixed":                      # 비교군 둘: 사전 정보를 쓰는가
             self.label = "비교군 · 사전 정보 " + ("사용" if info else "없음")
@@ -85,7 +85,7 @@ class MipV2(Method):
             obj = "makespan"; res.notes.append("ver2 MIP 는 makespan · 모든 트럭 대기 합만 지원합니다. makespan 으로 풀었습니다.")
         m = options.get("overtake_max", M_DEFAULT)
         m = None if (self.rule == "fixed" or m in (None, "") or int(float(m)) <= 0) else int(float(m))
-        H = max(0.0, float(options.get("ld_lookahead_min", H_MIN) or 0) * 60.0) if self.info else 0.0
+        H = max(0.0, float(options.get("ld_lookahead_min", H_MIN) or 0) * 60.0) if self.use_info else 0.0
         o = dict(allow_assist=self.assist, order_rule=self.rule, window=1, overtake_max=m, ld_lookahead=H, obj=obj,
                  home_rh_fixed=False, lex=False,
                  time_limit=min(float(options.get("time_limit", 300) or 300), limits.MAX_TIME_LIMIT),
