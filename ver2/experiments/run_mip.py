@@ -29,12 +29,14 @@ COLS = ["id", "scenario", "rh_level", "seed", "assist", "rule", "m", "H", "obj",
 def one(path, cfg, A):
     from model.mip_v2 import solve, verify
     inst = json.load(open(path, encoding="utf8")); meta = inst.get("meta", {})
+    # 비교군(사전 정보 없음) = 협업 없음 · 순서 고정 · H 0: 리핸들을 그 작업 직전에만 한다 (원래 일정 그대로)
+    as_is = (not cfg["assist"]) and cfg["rule"] == "fixed" and float(cfg["H"]) == 0.0
     o = dict(allow_assist=bool(cfg["assist"]), order_rule=cfg["rule"], window=1,
              overtake_max=(None if cfg["rule"] == "fixed" or cfg["m"] is None else cfg["m"]),
              ld_lookahead=cfg["H"], obj=A["obj"], time_limit=A["time_limit"], lex_time_limit=A["lex_time_limit"], threads=A["threads"],
-             home_rh_fixed=A["home_rh_fixed"], lex=A["lex"])
+             home_rh_fixed=(A["home_rh_fixed"] or as_is), lex=A["lex"])
     row = dict(id=inst["id"], scenario=meta.get("scenario", ""), rh_level=meta.get("rh_level", ""), seed=meta.get("seed", ""),
-               assist=int(cfg["assist"]), rule=cfg["rule"], m=("" if o["overtake_max"] is None else o["overtake_max"]), H=cfg["H"], obj=A["obj"], home_rh_fixed=int(A["home_rh_fixed"]), lex=int(A["lex"]))
+               assist=int(cfg["assist"]), rule=cfg["rule"], m=("" if o["overtake_max"] is None else o["overtake_max"]), H=cfg["H"], obj=A["obj"], home_rh_fixed=int(A["home_rh_fixed"] or as_is), lex=int(A["lex"]))
     try:
         res = solve(inst, **o)
         if "schedule" in res:

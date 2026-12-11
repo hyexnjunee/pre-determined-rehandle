@@ -53,7 +53,7 @@ class MipV2(Method):
             self.short = "비교군+정보" if info else "비교군"
             self.description = ("협업 없이 주어진 순서대로. 모든 리핸들을 담당 크레인이 한다. "
                                 + ("적하 리핸들을 AGV 도착 H 전부터 미리 할 수 있다."
-                                   if info else "리핸들은 차량이 도착한 뒤에만 할 수 있다 (H = 0)."))
+                                   if info else "리핸들은 차량이 도착한 뒤, 그 작업 바로 앞에서 한다 (원래 일정 그대로, 정할 것은 두 크레인이 부딪힐 때의 양보뿐)."))
         else:
             self.label = f"{a} · {RULE_TEXT[rule].split(' (')[0]}"
             self.short = {"fixed": a, "adjacent": a + "+이웃", "type": a + "+유형"}[rule]
@@ -87,7 +87,7 @@ class MipV2(Method):
         m = None if (self.rule == "fixed" or m in (None, "") or int(float(m)) <= 0) else int(float(m))
         H = max(0.0, float(options.get("ld_lookahead_min", H_MIN) or 0) * 60.0) if self.use_info else 0.0
         o = dict(allow_assist=self.assist, order_rule=self.rule, window=1, overtake_max=m, ld_lookahead=H, obj=obj,
-                 home_rh_fixed=False, lex=False,
+                 home_rh_fixed=(not self.use_info), lex=False,      # 비교군(사전 정보 없음) 만 리핸들을 그 작업 직전에
                  time_limit=min(float(options.get("time_limit", 300) or 300), limits.MAX_TIME_LIMIT),
                  threads=min(int(float(options.get("threads", limits.DEFAULT_THREADS) or limits.DEFAULT_THREADS)), limits.MAX_THREADS),
                  use_bk=True, output=1)
@@ -126,7 +126,8 @@ class MipV2(Method):
             makespan_sc=round(out["makespan_sc"], 3), makespan_lc=round(out["makespan_lc"], 3),
             lex_status=out.get("lex_status", ""), verify="ok" if not err else err[:5], n_bin=out.get("n_bin"))
         res.notes.append(f"{RULE_TEXT[self.rule]}. 리핸들: 적하는 " + (f"AGV 도착 {H / 60:.0f}분 전부터" if H > 0 else "AGV 도착 뒤")
-                         + ", 반출은 외부트럭 도착 뒤. 담당 크레인도 앞선 본 작업보다 먼저 할 수 있다.")
+                         + ", 반출은 외부트럭 도착 뒤. "
+                         + ("리핸들은 그 작업 바로 앞에서만 한다 (원래 일정 그대로)." if not self.use_info else "담당 크레인도 앞선 본 작업보다 먼저 할 수 있다."))
         if self.rule != "fixed":
             by = ", ".join(f"{k} {v}" for k, v in sorted(out["swaps_by_type"].items()))
             res.notes.append(f"순서를 바꾼 쌍 {out['n_swaps']}개 / 바꿀 수 있는 쌍 {out['swap_pairs']}개"
