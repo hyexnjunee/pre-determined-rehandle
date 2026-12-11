@@ -32,6 +32,8 @@ class ScheduleEntry:
     truck_out: float = 0.0     # 트럭이 풀려나는 시각 (DS·GI: 시작+pick, LD·GO: 완료)
     seq: int = 0
     duration: float = 0.0
+    orig_seq: int = 0          # 주어진 순서에서 몇 번째 본 작업이었나 (크레인별, 1부터). 0 = 모름
+    shift: int = 0             # 실제 순서 − 주어진 순서 (음수 = 앞당겨짐, 양수 = 뒤로 밀림)
 
     def __post_init__(self):
         if not self.duration:

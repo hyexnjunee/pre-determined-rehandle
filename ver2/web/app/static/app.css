@@ -357,6 +357,10 @@ table.seq td:last-child{width:1%;white-space:nowrap}
 .gstack.focus-pre .gtri:not(.pre){opacity:.2}
 .gstack.focus-pre .gov:not(.pre){opacity:.12}
 .gstack.focus-pre .prebtn{background:#e7f6ef;border-color:#0e9f6e;color:#0b7a55}
+.gstack.focus-mov .gbar:not(.mov){opacity:.22}
+.gstack.focus-mov .gtri:not(.mov){opacity:.2}
+.gstack.focus-mov .gov:not(.mov){opacity:.12}
+.gstack.focus-mov .movbtn{background:#fbe8fd;border-color:#c026d3;color:#86198f}
 .ghead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:13px;margin:14px 0 2px}
 .ghead b{font-size:14px;color:var(--ink)}
 .figwrap{border:1px solid var(--line-2);border-radius:6px;overflow:auto;background:#fff}

@@ -103,6 +103,7 @@ const PATTERN = `<defs>
   <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="6" height="6" fill="#ffffff" fill-opacity="0.0"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.4" stroke-opacity="0.75"/></pattern></defs>`;
 
+const MOVED = '#c026d3';      // 순서가 바뀐 본 작업 표시 색
 export function ganttStack(rs) {
   const ok = rs.filter(r => (r.schedule || []).length);
   if (!ok.length) return '<div class="empty">그릴 스케줄이 없습니다.</div>';
@@ -114,10 +115,13 @@ export function ganttStack(rs) {
      <span>빗금 = 처리시간 안의 rehandle · ▲ = 트럭 도착</span>
      <span><i style="background:#fff;border:2.5px solid #d92d20;box-sizing:border-box"></i>자기 다음 트럭이 이미 와 있는데 한 지원</span>` +
     (ok.some(r => (M(r).replan_times || []).length) ? `<span><i style="background:#fff;border-left:2px dashed #7c3aed;box-sizing:border-box"></i>롤링 작업 투입 시점 (+n = 새 작업 수)</span>` : '');
+  const anyMoved = ok.some(r => r.schedule.some(e => e.kind === 'main' && e.shift));
+  const movedLegend = anyMoved ? `<span><i style="background:#fff;border:2.5px solid ${MOVED};box-sizing:border-box"></i>순서가 바뀐 본 작업 (←n = n칸 앞당김 · →n = n칸 뒤로)</span>
+     <button class="btn sm movbtn" type="button" onclick="this.closest('.gstack').classList.toggle('focus-mov')">순서 바뀐 것만 강조</button>` : '';
   const anyPre = ok.some(r => Object.keys(preDone(r)).length);
   const preLegend = anyPre ? `<span><i style="background:#fff;border:2.5px solid #0e9f6e;box-sizing:border-box"></i>AGV 도착 전에 미리 한 적하 rehandle</span>
      <button class="btn sm prebtn" type="button" onclick="this.closest('.gstack').classList.toggle('focus-pre')">사전 수행만 강조</button>` : '';
-  return `<div class="gstack"><div class="legend">${legend}${preLegend}</div>` + ok.map(r => ganttSVG(r, T)).join('') + `</div>`;
+  return `<div class="gstack"><div class="legend">${legend}${movedLegend}${preLegend}</div>` + ok.map(r => ganttSVG(r, T)).join('') + `</div>`;
 }
 export function preDone(result) {
   const sched = result.schedule || [], by = {};
@@ -185,12 +189,14 @@ function ganttSVG(result, T) {
       const x = sx(e.start), w = Math.max(sx(e.end) - sx(e.start), 2);
       const fill = e.kind === 'RH' ? (e.assisted ? TYPE_COLOR.AS : TYPE_COLOR.RH) : (TYPE_COLOR[e.job_type] || '#888');
       const pv = pre[e.task];
+      const sh = e.kind === 'main' ? (e.shift || 0) : 0;      // 순서가 바뀐 칸 수 (음수 = 앞당김)
       const tip = `${e.task}  ${e.o}→${e.d}\nstart ${fmt(e.start)} / end ${fmt(e.end)} / dur ${fmt(e.duration)}` +
         (e.rh_time ? `\n포함 rehandle ${fmt(e.rh_time)}` : '') + (e.assisted ? `\n${e.home} 의 rehandle 을 ${e.crane} 가 대신함` : '') +
         (e.kind === 'main' ? `\n트럭 도착 ${fmt(e.ready)} → 출발 ${fmt(e.truck_out)} (대기 ${fmt(e.truck_out - e.ready)})` : '') +
         (lateHelp[e.task] ? `\n⚠ ${e.crane} 의 다음 작업 ${lateHelp[e.task].task} 트럭이 ${fmt(lateHelp[e.task].ready)} 에 이미 도착 → 그 트럭을 기다리게 하며 지원` : '') +
+        (sh ? `\n⇄ 순서 바뀜: 주어진 순서 ${e.orig_seq}번째 → 실제 ${e.orig_seq + sh}번째 (${Math.abs(sh)}칸 ${sh < 0 ? '앞당김' : '뒤로'})` : '') +
         (pv ? `\n✔ AGV(${pv.parent.task}) 도착 ${fmt(pv.a)} 보다 ${(pv.lead / 60).toFixed(1)}분 먼저 시작 — ${pv.full ? '도착 전에 끝냄' : '도착 뒤까지 이어짐'}` : '');
-      const isPre = !!pv || (e.kind === 'main' && preParents.has(e.task)), pc = isPre ? ' pre' : '';
+      const isPre = !!pv || (e.kind === 'main' && preParents.has(e.task)), pc = (isPre ? ' pre' : '') + (sh ? ' mov' : '');
       g += `<g><rect class="gbar${pc}" x="${x}" y="${y}" width="${w}" height="${barH}" rx="3" fill="${fill}" fill-opacity="0.92"><title>${esc(tip)}</title></rect>`;
       if (e.kind === 'RH' || e.rh_time > 0) {
         const hw = e.kind === 'RH' ? w : Math.max(sx(e.start + e.rh_time) - x, 1);
@@ -198,6 +204,8 @@ function ganttSVG(result, T) {
       }
       if (lateHelp[e.task]) g += `<rect class="gov${pc}" x="${x - 2}" y="${y - 2}" width="${w + 4}" height="${barH + 4}" rx="4" fill="none" stroke="#d92d20" stroke-width="2.5" pointer-events="none"/>`;
       else if (e.assisted && !pv) g += `<rect class="gov" x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${barH + 2}" rx="4" fill="none" stroke="${TYPE_COLOR.AS}" stroke-width="1.5"/>`;
+      if (sh) g += `<rect class="gov mov" x="${x - 1.5}" y="${y - 1.5}" width="${w + 3}" height="${barH + 3}" rx="4" fill="none" stroke="${MOVED}" stroke-width="2.5" pointer-events="none"/>
+        <text class="gov mov" x="${x + w / 2}" y="${y - 3.5}" font-size="9.5" font-weight="700" fill="${MOVED}" text-anchor="middle" pointer-events="none">${sh < 0 ? '←' + (-sh) : '→' + sh}</text>`;
       if (pv) g += `<rect class="gov pre" x="${x + 1}" y="${y + 1}" width="${Math.max(w - 2, 1)}" height="${barH - 2}" rx="3" fill="none" stroke="#0e9f6e" stroke-width="2.5"${pv.full ? '' : ' stroke-dasharray="4 2"'} pointer-events="none"/>`;
       if (w > 36) g += `<text class="gov${pc}" x="${x + w / 2}" y="${y + barH / 2 + 4}" font-size="10" fill="${e.kind === 'BK' ? '#3d4652' : '#fff'}" text-anchor="middle" pointer-events="none">${esc(e.kind === 'RH' ? e.task.replace(/^.*_(r\d+)$/, '$1') : e.task)}</text>`;
       g += `</g>`;
@@ -222,10 +230,12 @@ function ganttSVG(result, T) {
   const preList = Object.values(pre), nPre = preList.length, nFull = preList.filter(v => v.full).length;
   const nLdRh = sched.filter(e => e.kind === 'RH' && (sched.find(x => x.task === e.parent) || {}).job_type === 'LD').length;
   const m = M(result);
+  const nMoved = sched.filter(e => e.kind === 'main' && e.shift).length;
   return `<div class="ghead"><b>${esc(result.label)}</b>
       <span class="muted">makespan <b>${fmt(result.makespan)}</b> · Σ 트럭 대기 <b>${fmt(m.truck_wait_sum)}</b>
       (AGV ${fmt(m.truck_wait_internal)} · 외부트럭 ${fmt(m.truck_wait_external)})${m.n_rehandles ? ` · 지원 rehandle ${m.n_assisted || 0}/${m.n_rehandles}` : ''}
       ${nLdRh ? ` · <span style="color:#0b7a55">AGV 도착 전 적하 rehandle <b>${nPre}</b>/${nLdRh}${nPre ? ` (도착 전 완료 ${nFull})` : ''}</span>` : ''}
+      ${nMoved ? ` · <span style="color:${MOVED}">순서가 바뀐 본 작업 <b>${nMoved}</b>${m.n_swaps != null ? ` (바꾼 쌍 ${m.n_swaps})` : ''}</span>` : ''}
       ${(m.replan_times || []).length ? ` · <span style="color:#7c3aed">투입 ${m.replan_times.length}번</span>` : ''}
       ${m.n_assisted ? ` · <span style="color:#d92d20">자기 트럭 기다리게 한 지원 <b>${nLate}</b></span>` : ''}</span></div>
     <div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:640px;display:block">${g}</svg></div>`;

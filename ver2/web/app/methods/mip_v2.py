@@ -118,11 +118,19 @@ class MipV2(Method):
                 kind=kind, job_type=e["type"], parent=D["parent"].get(i, ""), home=e["home"], assisted=(e["crane"] != e["home"]),
                 ready=float(e["a"]),
                 truck_out=(round(e["start"] + D["PICK"][e["home"]], 4) if e["type"] in ("DS", "GI") else round(e["end"], 4))))
+        # 순서가 바뀐 본 작업 표시 (Gantt): 크레인별로 주어진 순서와 실제 시작 순서를 비교
+        ent = {e.task: e for e in res.schedule}
+        for v in D["V"]:
+            given = [t for t in D["Sequence"][v] if t in ent]
+            actual = sorted(given, key=lambda t: ent[t].start)
+            for k, t in enumerate(given):
+                ent[t].orig_seq = k + 1
+                ent[t].shift = actual.index(t) - k
         err = mip.verify(data, out, **o)
         res.metrics.update(
             n_rehandles=out["n_rh"], allow_assist=self.assist, home_rh_fixed=o["home_rh_fixed"], ld_lookahead=H,
             order_rule=self.rule, overtake_max=m, n_swaps=out["n_swaps"], swaps_by_type=out["swaps_by_type"],
-            max_overtaken=out["max_overtaken"], swap_pairs=out["swap_pairs"], empty_travel=round(out["empty_travel"], 3),
+            max_overtaken=out["max_overtaken"], moved_jobs=sum(1 for e in res.schedule if e.shift), swap_pairs=out["swap_pairs"], empty_travel=round(out["empty_travel"], 3),
             makespan_sc=round(out["makespan_sc"], 3), makespan_lc=round(out["makespan_lc"], 3),
             lex_status=out.get("lex_status", ""), verify="ok" if not err else err[:5], n_bin=out.get("n_bin"))
         res.notes.append(f"{RULE_TEXT[self.rule]}. 리핸들: 적하는 " + (f"AGV 도착 {H / 60:.0f}분 전부터" if H > 0 else "AGV 도착 뒤")
