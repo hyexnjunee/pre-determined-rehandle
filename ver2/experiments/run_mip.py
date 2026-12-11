@@ -9,7 +9,8 @@ ver2 MIP 실험 실행기 (2026-12-10)
 옵션
   --assist 0,1            협업 없음 / 있음
   --rules fixed,adjacent,type
-  --H 600,1200,1800       적하 리핸들 사전 정보 (초)
+  --H 0,600,1200,1800     적하 리핸들 사전 정보 (초). 0 = 사전 정보 없음 (비교군 하나는 협업 없음 · 순서 고정 · H 0)
+  --home-rh-fixed --lex   예전 가정으로 돌릴 때만 (2026-12-10 결과와 같은 설정)
   --m 2                   추월 상한 (여러 개면 쉼표, none = 없음). 고정 규칙에는 적용 안 됨
   --obj makespan          또는 truck_wait
   --time-limit 300 --lex-time-limit 60 --threads 4 --workers 1 --limit N --only 글자
@@ -20,7 +21,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
 
-COLS = ["id", "scenario", "rh_level", "seed", "assist", "rule", "m", "H", "obj", "status", "lex_status", "makespan", "bound", "gap",
+COLS = ["id", "scenario", "rh_level", "seed", "assist", "rule", "m", "H", "obj", "home_rh_fixed", "lex", "status", "lex_status", "makespan", "bound", "gap",
         "makespan_sc", "makespan_lc", "truck_wait", "truck_wait_max", "empty_travel", "n_main", "n_rh", "n_assist", "n_swaps",
         "swaps_by_type", "max_overtaken", "swap_pairs", "n_vars", "n_bin", "n_cons", "time_main", "time_lex", "time_total", "verify"]
 
@@ -30,9 +31,10 @@ def one(path, cfg, A):
     inst = json.load(open(path, encoding="utf8")); meta = inst.get("meta", {})
     o = dict(allow_assist=bool(cfg["assist"]), order_rule=cfg["rule"], window=1,
              overtake_max=(None if cfg["rule"] == "fixed" or cfg["m"] is None else cfg["m"]),
-             ld_lookahead=cfg["H"], obj=A["obj"], time_limit=A["time_limit"], lex_time_limit=A["lex_time_limit"], threads=A["threads"])
+             ld_lookahead=cfg["H"], obj=A["obj"], time_limit=A["time_limit"], lex_time_limit=A["lex_time_limit"], threads=A["threads"],
+             home_rh_fixed=A["home_rh_fixed"], lex=A["lex"])
     row = dict(id=inst["id"], scenario=meta.get("scenario", ""), rh_level=meta.get("rh_level", ""), seed=meta.get("seed", ""),
-               assist=int(cfg["assist"]), rule=cfg["rule"], m=("" if o["overtake_max"] is None else o["overtake_max"]), H=cfg["H"], obj=A["obj"])
+               assist=int(cfg["assist"]), rule=cfg["rule"], m=("" if o["overtake_max"] is None else o["overtake_max"]), H=cfg["H"], obj=A["obj"], home_rh_fixed=int(A["home_rh_fixed"]), lex=int(A["lex"]))
     try:
         res = solve(inst, **o)
         if "schedule" in res:
@@ -49,7 +51,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--assist", default="0,1"); ap.add_argument("--rules", default="fixed,adjacent,type")
-    ap.add_argument("--H", default="600,1200,1800"); ap.add_argument("--m", default="2")
+    ap.add_argument("--H", default="0,600,1200,1800"); ap.add_argument("--m", default="2")
+    ap.add_argument("--home-rh-fixed", action="store_true", help="담당 크레인의 리핸들을 그 본 작업 직전에만 (예전 가정). 기본은 미리 할 수 있음")
+    ap.add_argument("--lex", action="store_true", help="makespan 을 지키며 바꾼 쌍 · 지원 수를 줄이는 2단계 (예전 방식). 기본은 makespan 만")
     ap.add_argument("--obj", default="makespan")
     ap.add_argument("--time-limit", type=float, default=300); ap.add_argument("--lex-time-limit", type=float, default=60)
     ap.add_argument("--threads", type=int, default=4); ap.add_argument("--workers", type=int, default=1)
@@ -73,7 +77,7 @@ def main():
             k = (iid, str(c["assist"]), c["rule"], "" if (c["rule"] == "fixed" or c["m"] is None) else str(c["m"]), str(float(c["H"])), a.obj)
             if k not in done: jobs.append((f, c))
     print(f"인스턴스 {len(files)} × 설정 {len(cfgs)} = {len(files) * len(cfgs)}, 남은 것 {len(jobs)}", flush=True)
-    A = dict(obj=a.obj, time_limit=a.time_limit, lex_time_limit=a.lex_time_limit, threads=a.threads)
+    A = dict(obj=a.obj, time_limit=a.time_limit, lex_time_limit=a.lex_time_limit, threads=a.threads, home_rh_fixed=a.home_rh_fixed, lex=a.lex)
     new = not os.path.exists(a.out); t0 = time.time(); n = 0
     with open(a.out, "a", newline="", encoding="utf8") as fp:
         w = csv.DictWriter(fp, fieldnames=COLS, extrasaction="ignore")

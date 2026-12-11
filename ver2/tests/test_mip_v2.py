@@ -49,7 +49,7 @@ def main():
     ok = True
     for seed in range(1, 9):
         inst = tiny(seed)
-        base = dict(ld_lookahead=120, time_limit=60, lex_time_limit=20)
+        base = dict(ld_lookahead=120, time_limit=60, lex_time_limit=20, home_rh_fixed=True, lex=True)   # ver1 과 같은 가정
         r = {}
         for assist in (False, True):
             for rule, kw in (("fixed", {}), ("adjacent", {"window": 1}), ("type", {}), ("type_m1", {"overtake_max": 1})):
@@ -64,6 +64,14 @@ def main():
             if any(k in ("LD-LD", "DS-DS", "GI-GI", "GO-GO") for k in r[assist, "type"]["swaps_by_type"]): ok = False; print("  !! 같은 유형 교환", seed)
         for k in ("fixed", "adjacent", "type"):
             if r[True, k]["makespan"] > r[False, k]["makespan"] + 1e-4: ok = False; print("  !! 협업이 더 나쁨", seed, k)
+        # 새 기본값 (담당 크레인도 미리 · makespan 만): 예전 가정보다 나쁠 수 없고, 사전 정보가 있으면 없을 때보다 나쁠 수 없다
+        for assist in (False, True):
+            new = dict(ld_lookahead=120, time_limit=60, allow_assist=assist, order_rule="fixed")
+            f1 = solve(inst, **new); f0 = solve(inst, **dict(new, ld_lookahead=0))
+            e1 = verify(inst, f1, **new); e0 = verify(inst, f0, **dict(new, ld_lookahead=0))
+            if e1 or e0: ok = False; print("  !! 새 기본값 검증", seed, assist, (e1 + e0)[:2])
+            if f1["makespan"] > r[assist, "fixed"]["makespan"] + 1e-3: ok = False; print("  !! 미리 할 수 있는데 더 나쁨", seed, assist)
+            if f1["makespan"] > f0["makespan"] + 1e-3: ok = False; print("  !! 사전 정보가 있는데 더 나쁨", seed, assist)
         line = f"seed {seed}: " + " | ".join(f"{'협업' if a else '없음'} {k} {r[a, k]['makespan']:.0f} (교환 {r[a, k]['n_swaps']}, 지원 {r[a, k]['n_assist']})" for a in (False, True) for k in ("fixed", "adjacent", "type"))
         if nb:
             for assist in (False, True):

@@ -90,7 +90,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ch
   VERSION.ui = (state.config.version || {}).ui ?? null;
   const ms = state.config.methods, okKeys = ms.filter(m => m.available).map(m => m.key);
   const sel = store.get('rw_sel', null);
-  state.selected = new Set(Array.isArray(sel) ? sel.filter(k => okKeys.includes(k)) : okKeys.filter(k => ['baseline', 'order_type', 'coop', 'coop_type'].includes(k)));
+  state.selected = new Set(Array.isArray(sel) ? sel.filter(k => okKeys.includes(k)) : okKeys.filter(k => ['baseline', 'baseline_info', 'coop', 'coop_type'].includes(k)));
   state.instance = deep(state.config.default_instance); state.instanceSrc = '예제';
   validateSoon();
   const on_ = okKeys.length;

@@ -40,7 +40,7 @@ export const ROLE_LABEL = {baseline: '비교군', proposed: '제안', heuristic:
 export const OBJ_LABEL = {makespan: 'makespan 최소화', truck_wait: '모든 트럭 대기 합 최소화', go_wait: 'GO 트럭 대기 합 최소화'};
 // 모델 묶음: 정적 (정보를 처음부터 다 앎) / 롤링 (정보가 들어오는 대로 다시 계획)
 export const METHOD_GROUPS = [
-  {key: 'static', title: 'ver2 MIP', note: '협업 (없음 · 있음) × 순서 규칙 (고정 · 이웃 1칸 · 유형 기준). 도착 정보를 처음부터 다 안다고 보고 한 번에 계획', test: m => !m.key.startsWith('rolling_')},
+  {key: 'static', title: 'ver2 MIP', note: '비교군 2 (사전 정보 없음 · 사용) + 순서 조정 2 + 협업 3. 도착 정보를 처음부터 다 안다고 보고 한 번에 계획', test: m => !m.key.startsWith('rolling_')},
   {key: 'rolling', title: '롤링', note: 'AGV 는 H분 전, 외부트럭은 도착할 때 알고 새 정보마다 다시 계획', test: m => m.key.startsWith('rolling_')},
 ];
 

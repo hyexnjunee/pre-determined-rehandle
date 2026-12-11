@@ -102,7 +102,7 @@ function renderLists() {
     return `<div class="mgroup"><div class="mgroup-h"><h3>${esc(g.title)}</h3><span class="note">${esc(g.note)} · ${n} / ${list.length} 고름</span>
       <span class="acts"><button class="btn sm" data-gall="${g.key}">모두 고르기</button><button class="btn sm" data-gnone="${g.key}">모두 풀기</button></span></div>
       <div class="mlist">${list.map(row).join('')}</div></div>`;
-  }).join('') + `<div class="msg info" style="margin-top:6px">ver2 모델은 <code>model/mip_v2.py</code> 하나입니다 (<code>${esc(state.config.notebook_dir || '')}</code>). 식과 가정은 <code>docs/model_v2.md</code>. 같은 유형끼리는 순서를 바꾸지 않고, 순서 조정과 지원은 종료 시각이 줄어들 때만 합니다.</div>`;
+  }).join('') + `<div class="msg info" style="margin-top:6px">ver2 모델은 <code>model/mip_v2.py</code> 하나입니다 (<code>${esc(state.config.notebook_dir || '')}</code>). 식과 가정은 <code>docs/model_v2.md</code>. 목적은 makespan 하나이고, 담당 크레인도 리핸들을 미리 할 수 있습니다. 비교군은 사전 정보 없음 / 사용 두 가지입니다.</div>`;
   const keep = () => { const y = window.scrollY; renderLists(); renderRunset(); window.scrollTo(0, y); };
   $$('[data-m]', box).forEach(el => el.onchange = () => { el.checked ? state.selected.add(el.dataset.m) : state.selected.delete(el.dataset.m); store.set('rw_sel', [...state.selected]); keep(); });
   $$('[data-ob]', box).forEach(b => b.onclick = () => { OPEN.has(b.dataset.ob) ? OPEN.delete(b.dataset.ob) : OPEN.add(b.dataset.ob); keep(); });

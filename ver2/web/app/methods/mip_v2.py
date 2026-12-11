@@ -2,8 +2,9 @@
 ver2 MIP 어댑터 — model/mip_v2.py 를 웹에서 실행
 ================================================
 ver1 은 노트북을 읽어 실행했지만 ver2 는 파이썬 모듈 `model/mip_v2.py` 를 바로 부른다.
-모델 6개 = 협업 (없음 / 있음) × 순서 규칙 (고정 / 이웃 1칸 / 유형 기준).
-key 'baseline' (협업 없음 · 순서 고정) 이 화면의 비교 기준이다.
+모델 7개 = 비교군 2 (사전 정보 없음 / 사용) + 순서 조정만 2 + 협업 3.
+비교군은 둘이다: 'baseline' (협업 없음 · 순서 고정 · 사전 정보 없음, 화면의 비교 기준) 과 'baseline_info' (같은 조건에 사전 정보 사용).
+2026-12-11: 목적은 makespan 하나 (2단계 없음), 담당 크레인도 리핸들을 미리 할 수 있다.
 """
 from __future__ import annotations
 
@@ -22,14 +23,8 @@ RULE_TEXT = {"fixed": "순서 고정", "adjacent": "이웃 1칸 조정 (유형 �
 COMMON = {
     "ld_lookahead_min": {"type": "number", "default": H_MIN,
                          "label": "사전 정보 H (분, 적하 리핸들을 AGV 도착 몇 분 전부터 할 수 있나) — 반출 리핸들은 외부트럭 도착 뒤"},
-    "time_limit": {"type": "number", "default": 300, "label": "시간 제한 (초, makespan 을 푸는 1단계)"},
-    "lex_time_limit": {"type": "number", "default": 60,
-                       "label": "2단계 시간 제한 (초, makespan 을 지키면서 바꾼 쌍 · 지원 수를 줄이는 단계)"},
+    "time_limit": {"type": "number", "default": 300, "label": "시간 제한 (초)"},
     "threads": {"type": "number", "default": limits.DEFAULT_THREADS, "label": "스레드 수"},
-    "home_rh_fixed": {"type": "checkbox", "default": True,
-                      "label": "담당 크레인의 리핸들은 그 본 작업 바로 앞에만 (실제 순서에서 앞선 본 작업들 뒤)"},
-    "lex": {"type": "checkbox", "default": True,
-            "label": "종료 시각이 줄어들 때만 순서를 바꾸고 지원 (2단계)"},
 }
 ORDER = {
     "overtake_max": {"type": "number", "default": M_DEFAULT,
@@ -50,16 +45,25 @@ class MipV2(Method):
     solver = "Gurobi · model/mip_v2.py"
     paper = "Predetermined sequence + cooperative rehandling + type-based resequencing (ver2)"
 
-    def __init__(self, key: str, assist: bool, rule: str, role: str = ""):
-        self.key, self.assist, self.rule, self.role = key, assist, rule, role
+    def __init__(self, key: str, assist: bool, rule: str, role: str = "", info: bool = True):
+        self.key, self.assist, self.rule, self.role, self.info = key, assist, rule, role, info
         a = "협업" if assist else "협업 없음"
-        self.label = f"{a} · {RULE_TEXT[rule].split(' (')[0]}"
-        self.short = {"fixed": a, "adjacent": a + "+이웃", "type": a + "+유형"}[rule]
-        self.description = (("리핸들을 어느 크레인이든 할 수 있다. " if assist else "모든 리핸들을 담당 크레인이 한다. ")
-                            + {"fixed": "두 크레인의 본 작업 순서는 주어진 그대로.",
-                               "adjacent": "원래 순서로 이웃한 두 본 작업은 유형과 관계없이 바꿀 수 있다 (같은 유형끼리도).",
-                               "type": "유형이 다른 본 작업끼리만 순서를 바꿀 수 있다. 같은 유형끼리는 주어진 순서 고정."}[rule])
-        self.options = {**COMMON, **({} if rule == "fixed" else ORDER)}
+        if not assist and rule == "fixed":                      # 비교군 둘: 사전 정보를 쓰는가
+            self.label = "비교군 · 사전 정보 " + ("사용" if info else "없음")
+            self.short = "비교군+정보" if info else "비교군"
+            self.description = ("협업 없이 주어진 순서대로. 모든 리핸들을 담당 크레인이 한다. "
+                                + ("적하 리핸들을 AGV 도착 H 전부터 미리 할 수 있다."
+                                   if info else "리핸들은 차량이 도착한 뒤에만 할 수 있다 (H = 0)."))
+        else:
+            self.label = f"{a} · {RULE_TEXT[rule].split(' (')[0]}"
+            self.short = {"fixed": a, "adjacent": a + "+이웃", "type": a + "+유형"}[rule]
+            self.description = (("리핸들을 어느 크레인이든 할 수 있다. " if assist else "모든 리핸들을 담당 크레인이 한다. ")
+                                + {"fixed": "두 크레인의 본 작업 순서는 주어진 그대로.",
+                                   "adjacent": "원래 순서로 이웃한 두 본 작업은 유형과 관계없이 바꿀 수 있다 (같은 유형끼리도).",
+                                   "type": "유형이 다른 본 작업끼리만 순서를 바꿀 수 있다. 같은 유형끼리는 주어진 순서 고정."}[rule])
+        opts = {**COMMON, **({} if rule == "fixed" else ORDER)}
+        if not info: opts.pop("ld_lookahead_min")
+        self.options = opts
 
     def available(self) -> tuple[bool, str]:
         try:
@@ -81,11 +85,10 @@ class MipV2(Method):
             obj = "makespan"; res.notes.append("ver2 MIP 는 makespan · 모든 트럭 대기 합만 지원합니다. makespan 으로 풀었습니다.")
         m = options.get("overtake_max", M_DEFAULT)
         m = None if (self.rule == "fixed" or m in (None, "") or int(float(m)) <= 0) else int(float(m))
-        H = max(0.0, float(options.get("ld_lookahead_min", H_MIN) or 0) * 60.0)
+        H = max(0.0, float(options.get("ld_lookahead_min", H_MIN) or 0) * 60.0) if self.info else 0.0
         o = dict(allow_assist=self.assist, order_rule=self.rule, window=1, overtake_max=m, ld_lookahead=H, obj=obj,
-                 home_rh_fixed=bool(options.get("home_rh_fixed", True)), lex=bool(options.get("lex", True)),
+                 home_rh_fixed=False, lex=False,
                  time_limit=min(float(options.get("time_limit", 300) or 300), limits.MAX_TIME_LIMIT),
-                 lex_time_limit=float(options.get("lex_time_limit", 60) or 60),
                  threads=min(int(float(options.get("threads", limits.DEFAULT_THREADS) or limits.DEFAULT_THREADS)), limits.MAX_THREADS),
                  use_bk=True, output=1)
         data = inst.to_dict()
@@ -122,16 +125,15 @@ class MipV2(Method):
             max_overtaken=out["max_overtaken"], swap_pairs=out["swap_pairs"], empty_travel=round(out["empty_travel"], 3),
             makespan_sc=round(out["makespan_sc"], 3), makespan_lc=round(out["makespan_lc"], 3),
             lex_status=out.get("lex_status", ""), verify="ok" if not err else err[:5], n_bin=out.get("n_bin"))
-        res.notes.append(f"{RULE_TEXT[self.rule]}. 리핸들: 적하는 AGV 도착 {H / 60:.0f}분 전부터, 반출은 외부트럭 도착 뒤.")
+        res.notes.append(f"{RULE_TEXT[self.rule]}. 리핸들: 적하는 " + (f"AGV 도착 {H / 60:.0f}분 전부터" if H > 0 else "AGV 도착 뒤")
+                         + ", 반출은 외부트럭 도착 뒤. 담당 크레인도 앞선 본 작업보다 먼저 할 수 있다.")
         if self.rule != "fixed":
             by = ", ".join(f"{k} {v}" for k, v in sorted(out["swaps_by_type"].items()))
             res.notes.append(f"순서를 바꾼 쌍 {out['n_swaps']}개 / 바꿀 수 있는 쌍 {out['swap_pairs']}개"
                              + (f" ({by})" if by else "") + f", 가장 많이 추월당한 작업 {out['max_overtaken']}번"
                              + (f" (상한 {m})." if m is not None else " (상한 없음)."))
         res.notes.append(f"크레인별 종료: 해측 {out['makespan_sc']:.0f}s · 육측 {out['makespan_lc']:.0f}s, 빈 주행 합 {out['empty_travel']:.0f}s.")
-        if o["lex"]:
-            res.notes.append("2단계: makespan 을 지키면서 바꾼 쌍 · 지원 수를 줄였습니다"
-                             + ("." if out.get("lex_status") == "OPTIMAL" else " (2단계는 시간 제한까지의 해)."))
+        res.notes.append("목적은 makespan 하나입니다. 종료 시각이 같은 해가 여럿이면 그중 하나가 나오므로, 바꾼 쌍 · 지원 수 · 차량 대기는 참고값입니다.")
         if err:
             res.notes.append("⚠ 독립 검사에서 문제 발견: " + " / ".join(err[:3]))
         res.log = (f"status {out['status']} · makespan {out['makespan']:.2f} · bound {out.get('bound')} · gap {out.get('gap')}\n"
@@ -142,7 +144,8 @@ class MipV2(Method):
 
 def v2_methods() -> list[Method]:
     return [
-        MipV2("baseline", False, "fixed", role="baseline"),
+        MipV2("baseline", False, "fixed", role="baseline", info=False),
+        MipV2("baseline_info", False, "fixed", info=True),
         MipV2("order_adj", False, "adjacent"),
         MipV2("order_type", False, "type"),
         MipV2("coop", True, "fixed"),

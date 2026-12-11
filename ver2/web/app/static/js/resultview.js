@@ -18,7 +18,7 @@ function refOf(r, rs) {
     if (k !== 'rolling_nohelp' && find('rolling_baseline')) return {r: find('rolling_baseline'), name: '롤링 비교군 대비'};
     if (ROLL_COOP.includes(k) && find('rolling_nohelp')) return {r: find('rolling_nohelp'), name: '롤링 협업 없음 대비'};
   }
-  return find('baseline') ? {r: find('baseline'), name: '협업 없음 · 순서 고정 대비'} : null;
+  return find('baseline') ? {r: find('baseline'), name: '비교군 (사전 정보 없음) 대비'} : null;
 }
 
 // ---------------------------------------------------------------- 결론 한 줄 · 읽을 때 알아둘 것
@@ -58,7 +58,7 @@ function caveatsHTML(rs, act) {
   if (rs.some(r => M(r).rolling || /HEURISTIC/i.test(String(r.status)))) soft.push('휴리스틱 · 롤링 결과는 최적이 증명된 값이 아닙니다. MIP 와 차이는 비교표의 MIP 대비에서 봅니다.');
   if (rs.some(r => VAR(r) === 'main')) soft.push('본 작업만 = 같은 인스턴스에서 BK(크레인을 쓸 수 없는 시간)를 뺀 가상 시뮬레이션입니다. 실제 운영과 견줄 때는 BK 포함을 봅니다.');
   if (act && act.truck_wait_sum != null) soft.push('실제 기록에는 모형에 없는 작업도 섞여 있어, 실제 기록 대비는 재현 정도를 보는 참고용입니다.');
-  soft.push('비교 기준은 협업 없음 · 순서 고정입니다. makespan 은 마지막 차량의 도착이 정하는 경우가 많아, 한가한 인스턴스에서는 모델 간 차이가 0 일 수 있습니다.');
+  soft.push('비교 기준은 비교군 (협업 없음 · 순서 고정 · 사전 정보 없음) 입니다. makespan 은 마지막 차량의 도착이 정하는 경우가 많아, 한가한 인스턴스에서는 모델 간 차이가 0 일 수 있습니다.');
   const li = (a, c) => a.map(t => `<li class="${c}">${esc(t)}</li>`).join('');
   return `<details class="fold caveat"${hard.length ? ' open' : ''}><summary>읽을 때 알아둘 것 <span class="note">${hard.length ? `확인할 것 ${hard.length}가지 포함 ` : ''}${hard.length + soft.length}가지</span></summary>
     <ul>${li(hard, 'hard')}${li(soft, '')}</ul></details>`;

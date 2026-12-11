@@ -16,6 +16,9 @@ ver1 의 `Reha_Crane_predetermined_swap.ipynb` 를 함수로 옮기고 아래를
 
 나머지 식 (3)(4)(6)(7)(8)(9)(10)(11)(12), ETD, 처리시간, 리핸들 시작 가능 시각은 ver1 과 같다.
 입력은 ver1 인스턴스 JSON (dict) 그대로.
+
+2026-12-11 기본값 변경: 목적은 makespan 하나 (2단계 `lex` 는 옵션, 기본 끔). 담당 크레인도 리핸들을 미리 할 수 있다
+(`home_rh_fixed` 기본 False). 리핸들은 시작 가능 시각(적하: AGV 도착 H 전, 반출: 트럭 도착) 이후면 누가 하든 언제든 가능.
 """
 from __future__ import annotations
 
@@ -26,7 +29,7 @@ TYPE_CRANE = {"DS": "SC", "LD": "SC", "GI": "LC", "GO": "LC"}
 
 DEFAULTS: dict[str, Any] = dict(
     allow_assist=True,        # False = 모든 리핸들을 담당 크레인이 (협업 없음)
-    home_rh_fixed=True,       # 담당 크레인의 리핸들은 실제 순서에서 그 본 작업 앞의 본 작업들 뒤에만
+    home_rh_fixed=False,      # True 면 담당 크레인의 리핸들을 그 본 작업 직전에만 (실제 순서에서 앞선 본 작업들 뒤). 기본 False = 담당 크레인도 미리 할 수 있음
     ld_lookahead=3600.0,      # H (초): 적하 리핸들은 AGV 도착 H 초 전부터 가능
     order_rule="fixed",       # "fixed" | "adjacent" | "type"
     window=1,                 # order_rule = "adjacent" 일 때 K
@@ -34,7 +37,7 @@ DEFAULTS: dict[str, Any] = dict(
     overtake_max=None,        # m: 한 작업을 앞지르는 작업 수 상한 (None = 없음)
     order_cranes=("SC", "LC"),  # 순서 조정을 허용하는 크레인
     obj="makespan",           # "makespan" | "truck_wait"
-    lex=True,                 # makespan 을 지키면서 바꾼 쌍 수 · 지원 수 · 시작 시각 합을 줄이는 2단계
+    lex=False,                # True 면 makespan 을 지키면서 바꾼 쌍 수 · 지원 수 · 시작 시각 합을 줄이는 2단계를 더 푼다. 기본 False = makespan 만
     use_bk=False,             # BK(크레인을 쓸 수 없는 시간) 포함 여부
     time_limit=300.0, lex_time_limit=60.0, threads=0, mip_gap=None, output=0,
 )
@@ -174,6 +177,9 @@ def solve(inst: dict, **opts) -> dict:
     md.Params.OutputFlag = int(o["output"])
     if o["threads"]: md.Params.Threads = int(o["threads"])
     if o["mip_gap"] is not None: md.Params.MIPGap = float(o["mip_gap"])
+    # Big-M 제약에서 이진 변수가 1e-5 만큼 어긋나면 시각이 0.01초쯤 틀어진다 (2026-12-10 서버 결과 12건) → 정수 조건을 엄격하게
+    md.Params.IntegralityFocus = 1
+    md.Params.IntFeasTol = 1e-9
 
     x = md.addVars([(r, v) for r in R for v in cand[r]], vtype=GRB.BINARY, name="x")
     y = md.addVars([(i, j) for (i, j) in D["seq_pairs"]] + [(j, i) for (i, j) in D["seq_pairs"]], vtype=GRB.BINARY, name="y")
@@ -284,7 +290,7 @@ def _empty(D, S, crane):
 def verify(inst: dict, res: dict, **opts) -> list[str]:
     """해가 규칙을 지키는지 독립 검사 (솔버 변수 없이 일정만 보고). 문제가 없으면 빈 목록."""
     D = prepare(inst, **opts); o = D["o"]; Tasks, dur, home, parent, pos = D["Tasks"], D["dur"], D["home"], D["parent"], D["pos"]
-    sch = {r["task"]: r for r in res["schedule"]}; err = []; eps = 1e-4
+    sch = {r["task"]: r for r in res["schedule"]}; err = []; eps = 2e-3        # 일정은 소수 셋째 자리까지 반올림해 넘긴다
     S = {i: sch[i]["start"] for i in D["T"]}; cr = {i: sch[i]["crane"] for i in D["T"]}
     for i in D["T"]:
         if S[i] < D["a"][i] - eps: err.append(f"{i}: 시작 가능 시각 전에 시작")
